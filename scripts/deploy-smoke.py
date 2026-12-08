@@ -2,9 +2,12 @@
 """Read-only post-deploy checks. Never print container logs or configuration."""
 
 import json
+import re
 import subprocess
 import sys
 import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 def docker(*args):
@@ -71,6 +74,28 @@ def failures(services, expected, containers):
     return sorted(broken)
 
 
+def kitchenowl_route_failure(service):
+    rule = service["labels"]["traefik.http.routers.kitchenowl.rule"]
+    match = re.fullmatch(r"Host\(`([A-Za-z0-9.-]+)`\)", rule)
+    if not match:
+        return "KitchenOwl public API: invalid router host"
+
+    url = f"https://{match[1]}/api/openapi"
+    request = Request(url, headers={"User-Agent": "Homelab-Deploy-Smoke/1.0"})
+    try:
+        with urlopen(request, timeout=5) as response:
+            if response.status != 200:
+                return f"KitchenOwl public API: HTTP {response.status}"
+            if response.geturl() != url or response.headers.get_content_type() != "application/json":
+                return "KitchenOwl public API: unexpected response"
+    except HTTPError as error:
+        error.close()
+        return f"KitchenOwl public API: HTTP {error.code}"
+    except (URLError, OSError):
+        return "KitchenOwl public API: HTTPS request failed"
+    return None
+
+
 def main(selection, timeout=180, interval=5):
     config = json.loads(docker("compose", "--env-file", ".env", "--profile", "*", "config", "--format", "json"))
     services = config["services"]
@@ -81,16 +106,20 @@ def main(selection, timeout=180, interval=5):
         ids = docker("ps", "-aq", "--filter", "label=com.docker.compose.project=homelab").split()
         containers = json.loads(docker("inspect", *ids)) if ids else []
         broken = failures(services, expected, containers)
+        if expected & {"kitchenowl-front", "kitchenowl-back"}:
+            route_failure = kitchenowl_route_failure(services["kitchenowl-front"])
+            if route_failure:
+                broken.append(route_failure)
         consecutive_passes = 0 if broken else consecutive_passes + 1
         if consecutive_passes >= 3:
-            print("Smoke test passed: all expected containers are running/healthy or completed successfully.")
+            print("Smoke test passed: containers and selected application routes are ready.")
             return 0
         if time.monotonic() >= deadline:
-            print("Post-deploy container smoke test failed:")
+            print("Post-deploy smoke test failed:")
             for detail in broken:
                 print(f"- {detail}")
             if not broken:
-                print("- Containers did not remain ready for three consecutive checks.")
+                print("- Checks did not pass three consecutive times.")
             return 1
         time.sleep(interval)
 

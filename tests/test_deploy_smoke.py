@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 
 spec = importlib.util.spec_from_file_location(
@@ -83,6 +84,25 @@ class SmokeTests(unittest.TestCase):
     def test_crash_resets_consecutive_passes(self):
         states = [container("web")] * 2 + [container("web", "restarting")] + [container("web")] * 3
         self.assertEqual(self.run_poll(states, 10), 0)
+
+    def test_healthy_kitchenowl_containers_do_not_hide_public_502(self):
+        frontend = {
+            "labels": {"traefik.http.routers.kitchenowl.rule": "Host(`shopping.example.com`)"},
+            "depends_on": {"kitchenowl-back": {"condition": "service_started"}},
+        }
+        config = {"services": {"kitchenowl-front": frontend, "kitchenowl-back": {}}}
+        containers = [container(name, health="healthy") for name in config["services"]]
+        url = "https://shopping.example.com/api/openapi"
+        with (
+            patch.object(smoke, "docker", side_effect=[json.dumps(config), "front back", json.dumps(containers)]),
+            patch.object(smoke, "urlopen", side_effect=HTTPError(url, 502, "Bad Gateway", None, None)) as request,
+            patch("builtins.print") as report,
+        ):
+            self.assertEqual(smoke.main(["kitchenowl-front"], timeout=0), 1)
+        request.assert_called_once()
+        self.assertEqual(request.call_args.args[0].full_url, url)
+        self.assertEqual(request.call_args.kwargs["timeout"], 5)
+        report.assert_any_call("- KitchenOwl public API: HTTP 502")
 
 
 if __name__ == "__main__":
