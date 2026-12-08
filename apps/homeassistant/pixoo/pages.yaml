@@ -1,0 +1,965 @@
+- page_type: clock
+  id: 182
+  duration: 30
+  enabled: true
+- page_type: components
+  duration: 30
+  enabled: '{{ [''sensor.solarnet_pv_leistung'',''sensor.reserva_ladezustand'',''sensor.solarnet_leistung_verbrauch'',''sensor.solarnet_leistung_netzbezug'',''sensor.solarnet_ladeleistung'',''sensor.solarnet_entladeleistung'']
+    | map(''states'') | reject(''is_number'') | list | count == 0 }}'
+  components:
+  - type: rectangle
+    position:
+    - 0
+    - 0
+    size:
+    - 64
+    - 64
+    color:
+    - 101
+    - 55
+    - 173
+    filled: true
+  - type: text
+    position:
+    - 4
+    - 2
+    content: POWER UP!
+    font: PICO_8
+    color:
+    - 255
+    - 230
+    - 170
+  - type: rectangle
+    position:
+    - 2
+    - 10
+    size:
+    - 29
+    - 24
+    color:
+    - 255
+    - 202
+    - 63
+    filled: true
+  - type: rectangle
+    position:
+    - 33
+    - 10
+    size:
+    - 29
+    - 24
+    color:
+    - 83
+    - 231
+    - 154
+    filled: true
+  - type: rectangle
+    position:
+    - 2
+    - 37
+    size:
+    - 29
+    - 24
+    color:
+    - 98
+    - 205
+    - 255
+    filled: true
+  - type: rectangle
+    position:
+    - 33
+    - 37
+    size:
+    - 29
+    - 24
+    color:
+    - 255
+    - 139
+    - 209
+    filled: true
+  - type: rectangle
+    position:
+    - 26
+    - 12
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 24
+    - 13
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 28
+    - 13
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 25
+    - 14
+    size:
+    - 3
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 23
+    - 15
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 25
+    - 15
+    size:
+    - 3
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 29
+    - 15
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 25
+    - 16
+    size:
+    - 3
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 24
+    - 17
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 28
+    - 17
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 26
+    - 18
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 55
+    - 12
+    size:
+    - 5
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 54
+    - 13
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 59
+    - 13
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 54
+    - 14
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 59
+    - 14
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 54
+    - 15
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 59
+    - 15
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 55
+    - 16
+    size:
+    - 5
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 26
+    - 39
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 25
+    - 40
+    size:
+    - 3
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 24
+    - 41
+    size:
+    - 5
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 23
+    - 42
+    size:
+    - 7
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 24
+    - 43
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 27
+    - 43
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 24
+    - 44
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 27
+    - 44
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 24
+    - 45
+    size:
+    - 5
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 56
+    - 39
+    size:
+    - 3
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 56
+    - 40
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 55
+    - 41
+    size:
+    - 3
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 57
+    - 42
+    size:
+    - 3
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 57
+    - 43
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 56
+    - 44
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 56
+    - 45
+    size:
+    - 1
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: text
+    position:
+    - 5
+    - 13
+    content: PV
+    font: PICO_8
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 4
+    - 22
+    content: '{{ ''%.1f''|format(states(''sensor.solarnet_pv_leistung'')|float(0)/1000) }}'
+    font: gicko
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 20
+    - 29
+    content: kW
+    font: PICO_8
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 36
+    - 13
+    content: AKKU
+    font: PICO_8
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 35
+    - 23
+    content: '{{ states(''sensor.reserva_ladezustand'')|float(0)|int }}%'
+    font: gicko
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 5
+    - 40
+    content: HAUS
+    font: PICO_8
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 4
+    - 49
+    content: '{{ ''%.1f''|format(states(''sensor.solarnet_leistung_verbrauch'')|float(0)/1000) }}'
+    font: gicko
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 20
+    - 56
+    content: kW
+    font: PICO_8
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 36
+    - 40
+    content: '{{ ''RAUS'' if states(''sensor.solarnet_leistung_netzeinspeisung'')|float(0) > states(''sensor.solarnet_leistung_netzbezug'')|float(0)
+      else ''NETZ'' }}'
+    font: PICO_8
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 35
+    - 49
+    content: '{{ ''%.1f''|format(((states(''sensor.solarnet_leistung_netzbezug'')|float(0)-states(''sensor.solarnet_leistung_netzeinspeisung'')|float(0))/1000)|abs)
+      }}'
+    font: gicko
+    color:
+    - 28
+    - 27
+    - 64
+  - type: text
+    position:
+    - 52
+    - 56
+    content: kW
+    font: PICO_8
+    color:
+    - 28
+    - 27
+    - 64
+- page_type: clock
+  id: 57
+  duration: 35
+  enabled: true
+- page_type: progress_bar
+  duration: 30
+  header: HAUSAKKU
+  progress: '{{ states(''sensor.reserva_ladezustand'')|float(0)|int }}'
+  footer: '{{ ''LAEDT'' if states(''sensor.solarnet_ladeleistung'')|float(0)>50 else ''VERSORGT'' if states(''sensor.solarnet_entladeleistung'')|float(0)>50
+    else ''PAUSE'' }}'
+  bg_color:
+  - 30
+  - 143
+  - 108
+  progress_bar_color:
+  - 255
+  - 232
+  - 74
+  enabled: '{{ is_number(states(''sensor.reserva_ladezustand'')) }}'
+  header_font_color:
+  - 255
+  - 255
+  - 255
+  progress_text_color:
+  - 28
+  - 27
+  - 64
+  time_color:
+  - 255
+  - 255
+  - 255
+  time_end_color:
+  - 255
+  - 235
+  - 160
+  footer_font_color:
+  - 255
+  - 255
+  - 255
+- page_type: progress_bar
+  header: WAESCHE
+  progress: '{{ states(''sensor.waschmaschine_fortschritt'')|float(0)|int }}'
+  footer: '{{ (states(''sensor.waschmaschine_verbleibende_zeit'')|float(0)|int|string)+'' MIN'' }}'
+  duration: 30
+  enabled: '{{ is_state(''binary_sensor.waschmaschine_lauft'',''on'') and is_number(states(''sensor.waschmaschine_fortschritt''))
+    }}'
+  bg_color:
+  - 222
+  - 78
+  - 110
+  progress_bar_color:
+  - 104
+  - 246
+  - 255
+  header_font_color:
+  - 255
+  - 255
+  - 255
+  progress_text_color:
+  - 28
+  - 27
+  - 64
+  time_color:
+  - 255
+  - 255
+  - 255
+  time_end_color:
+  - 255
+  - 235
+  - 160
+  footer_font_color:
+  - 255
+  - 255
+  - 255
+- page_type: progress_bar
+  header: SPUELER
+  progress: '{{ states(''sensor.geschirrspuler_programm_fortschritt'')|float(0)|int }}'
+  footer: LAEUFT
+  duration: 30
+  enabled: '{{ is_state(''sensor.geschirrspuler_betriebszustand'',''run'') and is_number(states(''sensor.geschirrspuler_programm_fortschritt''))
+    }}'
+  bg_color:
+  - 42
+  - 117
+  - 220
+  progress_bar_color:
+  - 255
+  - 229
+  - 65
+  header_font_color:
+  - 255
+  - 255
+  - 255
+  progress_text_color:
+  - 28
+  - 27
+  - 64
+  time_color:
+  - 255
+  - 255
+  - 255
+  time_end_color:
+  - 255
+  - 235
+  - 160
+  footer_font_color:
+  - 255
+  - 255
+  - 255
+- page_type: progress_bar
+  header: BACKOFEN
+  progress: '{{ states(''sensor.backofen_programm_fortschritt'')|float(0)|int }}'
+  footer: LAEUFT
+  duration: 30
+  enabled: '{{ is_state(''sensor.backofen_betriebszustand'',''run'') and is_number(states(''sensor.backofen_programm_fortschritt''))
+    }}'
+  bg_color:
+  - 225
+  - 96
+  - 39
+  progress_bar_color:
+  - 255
+  - 240
+  - 118
+  header_font_color:
+  - 255
+  - 255
+  - 255
+  progress_text_color:
+  - 28
+  - 27
+  - 64
+  time_color:
+  - 255
+  - 255
+  - 255
+  time_end_color:
+  - 255
+  - 235
+  - 160
+  footer_font_color:
+  - 255
+  - 255
+  - 255
+- page_type: progress_bar
+  header: E-AUTO
+  progress: '{{ states(''sensor.mg_mgs5_ev_state_of_charge'')|float(0)|int }}'
+  footer: '{{ (states(''sensor.mg_mgs5_ev_electric_range'')|float(0)|int|string)+'' KM'' }}'
+  duration: 30
+  enabled: '{{ is_number(states(''sensor.mg_mgs5_ev_state_of_charge'')) and is_number(states(''sensor.mg_mgs5_ev_electric_range''))
+    and (states(''sensor.mg_mgs5_ev_charging_status'') | lower == ''charging'' or states(''sensor.wattpilot_91071416_wattpilot_charging_power'')
+    | float(0) > 100) }}'
+  bg_color:
+  - 128
+  - 68
+  - 204
+  progress_bar_color:
+  - 100
+  - 255
+  - 195
+  header_font_color:
+  - 255
+  - 255
+  - 255
+  progress_text_color:
+  - 28
+  - 27
+  - 64
+  time_color:
+  - 255
+  - 255
+  - 255
+  time_end_color:
+  - 255
+  - 235
+  - 160
+  footer_font_color:
+  - 255
+  - 255
+  - 255
+- page_type: clock
+  id: 934
+  duration: 30
+  enabled: true
+- page_type: components
+  duration: 30
+  components:
+  - type: rectangle
+    position:
+    - 0
+    - 0
+    size:
+    - 64
+    - 64
+    color:
+    - 36
+    - 151
+    - 131
+    filled: true
+  - type: rectangle
+    position:
+    - 0
+    - 0
+    size:
+    - 64
+    - 11
+    color:
+    - 255
+    - 209
+    - 72
+    filled: true
+  - type: rectangle
+    position:
+    - 0
+    - 54
+    size:
+    - 64
+    - 10
+    color:
+    - 104
+    - 64
+    - 169
+    filled: true
+  - type: text
+    position:
+    - 14
+    - 3
+    content: ABFUHR!
+    font: PICO_8
+    color:
+    - 28
+    - 27
+    - 64
+  - type: rectangle
+    position:
+    - 4
+    - 2
+    size:
+    - 5
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 3
+    - 3
+    size:
+    - 7
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 4
+    - 4
+    size:
+    - 5
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 4
+    - 5
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 7
+    - 5
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 4
+    - 6
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 7
+    - 6
+    size:
+    - 2
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: rectangle
+    position:
+    - 4
+    - 7
+    size:
+    - 5
+    - 1
+    color:
+    - 28
+    - 27
+    - 64
+    filled: true
+  - type: text
+    position:
+    - 3
+    - 17
+    content: '{{ (state_attr(''calendar.abfuhrkalender'',''message'') or ''ABFUHR'')|upper|wordwrap(15,true,''
+
+      '') }}'
+    font: PICO_8
+    color:
+    - 255
+    - 255
+    - 225
+  - type: text
+    position:
+    - 3
+    - 57
+    content: '{{ as_timestamp(state_attr(''calendar.abfuhrkalender'',''start_time''),0)|timestamp_custom(''%d.%m. %H:%M'')
+      }}'
+    font: PICO_8
+    color:
+    - 255
+    - 255
+    - 255
+  enabled: '{{ state_attr(''calendar.abfuhrkalender'',''start_time'') is not none and 0 <= as_timestamp(state_attr(''calendar.abfuhrkalender'',''start_time''),0)-as_timestamp(now())
+    < 86400 }}'

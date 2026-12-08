@@ -1,0 +1,429 @@
+- id: wohnzimmer_filmeabend
+  alias: 'Wohnzimmer: Filmeabend ueber KNX'
+  description: 'Filmeabend: Bewegungsmelder sperren, Hauptlicht und Flurverlaengerung aus, Ambient in bisheriger Zufallsfarbe
+    auf 10 Prozent. Danach vorherige Licht-/Sperrzustaende wiederherstellen und Circadian wieder zulassen.'
+  triggers:
+  - trigger: state
+    entity_id: switch.wohnzimmer_filmeabend
+    to: 'on'
+  - trigger: state
+    entity_id: switch.wohnzimmer_filmeabend
+    to: 'off'
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id:
+    - light.licht_wohnzimmer
+    - light.licht_wohnzimmer_ambient
+    - switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer
+    - light.deckenlicht_flurverlangerung
+    from: unavailable
+  - trigger: state
+    entity_id:
+    - light.licht_wohnzimmer
+    - light.licht_wohnzimmer_ambient
+    - switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer
+    - light.deckenlicht_flurverlangerung
+    from: unknown
+  actions:
+  - variables:
+      snapshot: '{{ states(''input_text.wohnzimmer_filmeabend_lichtzustand'') | from_json({}) }}'
+      ambient_color: '{% if snapshot.get(''valid'',false) %} {{ snapshot.a.c if snapshot.a.s == ''on'' else [] }} {% else
+        %} {{ (state_attr(''light.licht_wohnzimmer_ambient'',''rgbw_color'') or []) if is_state(''light.licht_wohnzimmer_ambient'',''on'')
+        else [] }} {% endif %}'
+  - choose:
+    - conditions:
+      - condition: state
+        entity_id: switch.wohnzimmer_filmeabend
+        state: 'on'
+      sequence:
+      - condition: template
+        value_template: '{{ snapshot.get(''valid'',false) or (states(''light.licht_wohnzimmer'') in [''on'',''off''] and states(''light.licht_wohnzimmer_ambient'')
+          in [''on'',''off''] and states(''switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer'') in [''on'',''off''] and states(''light.deckenlicht_flurverlangerung'')
+          in [''on'',''off'']) }}'
+      - if:
+        - condition: template
+          value_template: '{{ not snapshot.get(''valid'',false) }}'
+        then:
+        - condition: template
+          value_template: '{{ states(''light.licht_wohnzimmer'') in [''on'',''off''] and states(''light.licht_wohnzimmer_ambient'')
+            in [''on'',''off''] }}'
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.wohnzimmer_filmeabend_lichtzustand
+          data:
+            value: '{{ {''valid'':true, ''f'':{''s'':states(''light.deckenlicht_flurverlangerung''),''b'':state_attr(''light.deckenlicht_flurverlangerung'',''brightness'')|int(255)},
+              ''l'':states(''switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer''), ''m'':{''s'':states(''light.licht_wohnzimmer''),
+              ''b'':state_attr(''light.licht_wohnzimmer'',''brightness'') | int(255), ''k'':state_attr(''light.licht_wohnzimmer'',''color_temp_kelvin'')
+              | int(2700)}, ''a'':{''s'':states(''light.licht_wohnzimmer_ambient''), ''b'':state_attr(''light.licht_wohnzimmer_ambient'',''brightness'')
+              | int(255), ''c'':state_attr(''light.licht_wohnzimmer_ambient'',''rgbw_color'') or [0,0,0,255]}} | to_json }}'
+      - if:
+        - condition: template
+          value_template: '{{ snapshot.get(''valid'',false) and not snapshot.get(''f'') }}'
+        then:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.wohnzimmer_filmeabend_lichtzustand
+          data:
+            value: '{{ dict(snapshot, f={''s'':states(''light.deckenlicht_flurverlangerung''),''b'':state_attr(''light.deckenlicht_flurverlangerung'',''brightness'')|int(255)})
+              | to_json }}'
+      - if:
+        - condition: template
+          value_template: '{{ not is_state(''switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer'',''on'') }}'
+        then:
+        - action: switch.turn_on
+          target:
+            entity_id: switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer
+        - wait_template: '{{ is_state(''switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer'',''on'') }}'
+          timeout:
+            seconds: 5
+          continue_on_timeout: false
+      - action: light.turn_off
+        target:
+          entity_id:
+          - light.licht_wohnzimmer
+          - light.deckenlicht_flurverlangerung
+      - choose:
+        - conditions:
+          - condition: template
+            value_template: '{{ ambient_color | count == 4 }}'
+          sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.licht_wohnzimmer_ambient
+            data:
+              brightness_pct: 10
+              rgbw_color: '{{ ambient_color }}'
+        default:
+        - action: light.turn_on
+          target:
+            entity_id: light.licht_wohnzimmer_ambient
+          data:
+            brightness_pct: 10
+            hs_color:
+            - '{{ states(''input_number.ambient_evening_hue'') | int(30) }}'
+            - 100
+    - conditions:
+      - condition: state
+        entity_id: switch.wohnzimmer_filmeabend
+        state: 'off'
+      - condition: template
+        value_template: '{{ snapshot.get(''valid'',false) }}'
+      sequence:
+      - choose:
+        - conditions:
+          - condition: template
+            value_template: '{{ snapshot.m.s == ''on'' }}'
+          sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.licht_wohnzimmer
+            data:
+              brightness: '{{ snapshot.m.b }}'
+              color_temp_kelvin: '{{ snapshot.m.k }}'
+        default:
+        - action: light.turn_off
+          target:
+            entity_id: light.licht_wohnzimmer
+      - choose:
+        - conditions:
+          - condition: template
+            value_template: '{{ snapshot.a.s == ''on'' }}'
+          sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.licht_wohnzimmer_ambient
+            data:
+              brightness: '{{ snapshot.a.b }}'
+              rgbw_color: '{{ snapshot.a.c }}'
+        default:
+        - action: light.turn_off
+          target:
+            entity_id: light.licht_wohnzimmer_ambient
+      - if:
+        - condition: template
+          value_template: '{{ snapshot.get(''f'') is mapping }}'
+        then:
+        - choose:
+          - conditions:
+            - condition: template
+              value_template: '{{ snapshot.f.s == ''on'' }}'
+            sequence:
+            - action: light.turn_on
+              target:
+                entity_id: light.deckenlicht_flurverlangerung
+              data:
+                brightness: '{{ snapshot.f.b }}'
+          default:
+          - action: light.turn_off
+            target:
+              entity_id: light.deckenlicht_flurverlangerung
+      - choose:
+        - conditions:
+          - condition: template
+            value_template: '{{ snapshot.get(''l'') == ''on'' }}'
+          sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer
+        - conditions:
+          - condition: template
+            value_template: '{{ snapshot.get(''l'') == ''off'' }}'
+          sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.wohnzimmer_filmeabend_lichtzustand
+        data:
+          value: '{}'
+  mode: queued
+  max: 10
+- id: '1787992130518'
+  alias: Circadian Lighting - Whole Home
+  description: 'Circadian color temperature and brightness. The whole-home circadian cycle restarts at 05:00. The bedroom
+    ceiling dims more aggressively in the evening and reaches 1% at 21:00. During late-night bedroom use, both bedside lights
+    are switched on and the bedroom ceiling is limited to 1%.
+
+
+    Wohnzimmer wird bei Filmeabend oder laufender Lichtwiederherstellung von Circadian ausgenommen. Andere Raeume bleiben
+    in der Kurve.
+
+
+    Waehrend Filmeabend auch Flurverlaengerung aus der Kurve ausnehmen.
+
+    '
+  triggers:
+  - trigger: state
+    entity_id: switch.circadian_full_brightness
+    to: 'on'
+    id: override_on
+  - trigger: state
+    entity_id: switch.circadian_full_brightness
+    to: 'off'
+    id: override_off
+  - trigger: time_pattern
+    minutes: /1
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id:
+    - light.deckenlicht_bad
+    - light.licht_wohnzimmer
+    - light.deckenlicht_flurverlangerung
+    - light.deckenlicht_flur
+    - light.deckenlicht_kuche
+    - light.deckenlicht_speis
+    - light.deckenlicht_flurverlangerung
+    - light.buro_deckenfuge_buro
+    - light.buro_deckenlicht_buro_wand
+    - light.licht_buro_nord
+    - light.buro_deckenlicht_erker_buro
+    - light.licht_schlafzimmer
+    - light.licht_schlafzimmer_nachttisch_links
+    - light.licht_schlafzimmer_nachttisch_rechts
+    from: 'off'
+    to: 'on'
+  - trigger: state
+    entity_id: input_text.wohnzimmer_filmeabend_lichtzustand
+    to: '{}'
+    id: movie_restore
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: state
+        entity_id: switch.circadian_full_brightness
+        state: 'on'
+      sequence:
+      - if:
+        - condition: trigger
+          id: override_on
+        - condition: template
+          value_template: '{{ lights_on | count > 0 }}'
+        then:
+        - action: light.turn_on
+          target:
+            entity_id: '{{ lights_on }}'
+          data:
+            brightness_pct: 100
+            transition: 1
+      - stop: Circadian disabled; leave subsequent light changes alone.
+  - condition: state
+    entity_id: switch.circadian_full_brightness
+    state: 'off'
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: "{{\n  trigger.platform == 'state'\n  and trigger.entity_id in bedroom_lights\n  and late_night\n\
+          }}\n"
+      sequence:
+      - action: light.turn_on
+        target:
+          entity_id:
+          - light.licht_schlafzimmer_nachttisch_links
+          - light.licht_schlafzimmer_nachttisch_rechts
+      - action: light.turn_on
+        target:
+          entity_id: light.licht_schlafzimmer
+        data:
+          brightness_pct: 1
+          transition: 1
+  - repeat:
+      for_each: '{{ lights_on }}'
+      sequence:
+      - condition: template
+        value_template: '{{ repeat.item not in [''light.licht_wohnzimmer'', ''light.licht_wohnzimmer_ambient'', ''light.deckenlicht_flurverlangerung'']
+          or not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
+          | from_json({})).get(''valid'',false)) }}'
+      - condition: template
+        value_template: "{{\n  'color_temp' in\n  (state_attr(repeat.item, 'supported_color_modes') or [])\n}}\n"
+      - variables:
+          min_kelvin: "{{\n  state_attr(repeat.item, 'min_color_temp_kelvin')\n  | int(2000)\n}}\n"
+          max_kelvin: "{{\n  state_attr(repeat.item, 'max_color_temp_kelvin')\n  | int(6500)\n}}\n"
+          safe_kelvin: "{% set requested = target_kelvin | int %} {% set minimum = min_kelvin | int %} {% set maximum = max_kelvin\
+            \ | int %} {{\n  [[requested, minimum] | max, maximum] | min\n}}\n"
+          effective_brightness: "{% if repeat.item == 'light.licht_schlafzimmer' %}\n  {{ bedroom_brightness | int }}\n{%\
+            \ else %}\n  {{ target_brightness | int }}\n{% endif %}\n"
+          transition_time: "{% if trigger.platform == 'state' %}\n  1\n{% else %}\n  60\n{% endif %}\n"
+      - action: light.turn_on
+        target:
+          entity_id: '{{ repeat.item }}'
+        data:
+          color_temp_kelvin: '{{ safe_kelvin | int }}'
+          brightness_pct: '{{ effective_brightness | int }}'
+          transition: '{{ transition_time | int }}'
+  mode: restart
+  variables:
+    circadian_lights:
+    - light.deckenlicht_bad
+    - light.licht_wohnzimmer
+    - light.deckenlicht_flurverlangerung
+    - light.deckenlicht_flur
+    - light.deckenlicht_kuche
+    - light.deckenlicht_speis
+    - light.deckenlicht_flurverlangerung
+    - light.buro_deckenfuge_buro
+    - light.buro_deckenlicht_buro_wand
+    - light.licht_buro_nord
+    - light.buro_deckenlicht_erker_buro
+    - light.licht_schlafzimmer
+    - light.licht_schlafzimmer_nachttisch_links
+    - light.licht_schlafzimmer_nachttisch_rechts
+    bedroom_lights:
+    - light.licht_schlafzimmer
+    - light.licht_schlafzimmer_nachttisch_links
+    - light.licht_schlafzimmer_nachttisch_rechts
+    decimal_hour: '{{ now().hour + (now().minute / 60) }}
+
+      '
+    late_night: '{{ now().hour >= 23 or now().hour < 5 }}
+
+      '
+    target_kelvin: "{% set h = decimal_hour | float %}\n\n{% if h < 5 %}\n  2200\n\n{% elif h < 8 %}\n  {{ (2200 + ((h - 5)\
+      \ / 3) * 1300) | round(0) }}\n\n{% elif h < 11 %}\n  {{ (3500 + ((h - 8) / 3) * 1500) | round(0) }}\n\n{% elif h < 13\
+      \ %}\n  {{ (5000 + ((h - 11) / 2) * 500) | round(0) }}\n\n{% elif h < 17 %}\n  {{ (5500 - ((h - 13) / 4) * 1500) | round(0)\
+      \ }}\n\n{% elif h < 20 %}\n  {{ (4000 - ((h - 17) / 3) * 1300) | round(0) }}\n\n{% elif h < 22 %}\n  {{ (2700 - ((h\
+      \ - 20) / 2) * 500) | round(0) }}\n\n{% else %}\n  2200\n{% endif %}\n"
+    target_brightness: "{% set h = decimal_hour | float %}\n\n{% if h < 5 %}\n  10\n\n{% elif h < 8 %}\n  {{ (10 + ((h - 5)\
+      \ / 3) * 50) | round(0) }}\n\n{% elif h < 11 %}\n  {{ (60 + ((h - 8) / 3) * 30) | round(0) }}\n\n{% elif h < 13 %}\n\
+      \  {{ (90 + ((h - 11) / 2) * 10) | round(0) }}\n\n{% elif h < 17 %}\n  {{ (100 - ((h - 13) / 4) * 30) | round(0) }}\n\
+      \n{% elif h < 20 %}\n  {{ (70 - ((h - 17) / 3) * 35) | round(0) }}\n\n{% elif h < 22 %}\n  {{ (35 - ((h - 20) / 2) *\
+      \ 25) | round(0) }}\n\n{% else %}\n  10\n{% endif %}\n"
+    bedroom_brightness: "{% set h = decimal_hour | float %}\n\n{% if h < 5 %}\n  1\n\n{% elif h < 8 %}\n  {{ (10 + ((h - 5)\
+      \ / 3) * 50) | round(0) }}\n\n{% elif h < 11 %}\n  {{ (60 + ((h - 8) / 3) * 30) | round(0) }}\n\n{% elif h < 13 %}\n\
+      \  {{ (90 + ((h - 11) / 2) * 10) | round(0) }}\n\n{% elif h < 17 %}\n  {{ (100 - ((h - 13) / 4) * 30) | round(0) }}\n\
+      \n{% elif h < 19 %}\n  {{ (70 - ((h - 17) / 2) * 40) | round(0) }}\n\n{% elif h < 21 %}\n  {{ (30 - ((h - 19) / 2) *\
+      \ 29) | round(0) }}\n\n{% else %}\n  1\n{% endif %}\n"
+    lights_on: '{% set excluded = [''light.licht_wohnzimmer'', ''light.licht_wohnzimmer_ambient'', ''light.deckenlicht_flurverlangerung'']
+      if (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
+      | from_json({})).get(''valid'',false)) else [] %} {{ expand(circadian_lights) | selectattr(''state'',''eq'',''on'')
+      | rejectattr(''entity_id'',''in'',excluded) | map(attribute=''entity_id'') | list }}'
+- id: '1772084398416'
+  alias: Ambient Wohnzimmer Abendfarbe
+  triggers:
+  - trigger: state
+    entity_id: light.licht_wohnzimmer_ambient
+    from: 'off'
+    to: 'on'
+    id: light_on
+  - trigger: knx.telegram
+    destination: 4/0/0
+    group_value_read: false
+    id: scene
+  conditions:
+  - condition: template
+    value_template: '{{ not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
+      | from_json({})).get(''valid'',false)) }}'
+  - condition: template
+    value_template: '{{ trigger.id == ''light_on'' or (trigger.id == ''scene'' and trigger.telegramtype == ''GroupValueWrite''
+      and trigger.direction == ''Incoming'' and trigger.value is mapping and trigger.value.get(''scene_number'') == 1 and
+      not trigger.value.get(''learn'', false)) }}'
+  actions:
+  - delay:
+      seconds: 4
+  - condition: template
+    value_template: '{{ not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
+      | from_json({})).get(''valid'',false)) }}'
+  - condition: state
+    entity_id: light.licht_wohnzimmer_ambient
+    state: 'on'
+  - if:
+    - condition: sun
+      after: sunset
+      before: sunrise
+    then:
+    - action: light.turn_on
+      target:
+        entity_id: light.licht_wohnzimmer_ambient
+      data:
+        hs_color:
+        - '{{ states(''input_number.ambient_evening_hue'') | int }}'
+        - 100
+        brightness: 255
+    else:
+    - action: light.turn_on
+      target:
+        entity_id: light.licht_wohnzimmer_ambient
+      data:
+        rgbw_color:
+        - 0
+        - 0
+        - 0
+        - 255
+  mode: restart
+- id: '1785441162399'
+  alias: Ambient Wohnzimmer Abendfarbe wählen
+  triggers:
+  - trigger: sun
+    event: sunset
+  actions:
+  - variables:
+      saved_colors: "{% set pool = states('input_text.ambient_color_pool') %} {% if pool in ['unknown', 'unavailable', 'none',\
+        \ ''] %}\n  {{ [] }}\n{% else %}\n  {{ pool.split(',')\n     | map('int', 0)\n     | list }}\n{% endif %}\n"
+      use_saved_color: '{{ (range(0, 5) | random) == 0 }}'
+      selected_hue: "{% if saved_colors | count > 0 and use_saved_color %}\n  {{ saved_colors | random }}\n{% else %}\n  {{\
+        \ range(0, 360) | random }}\n{% endif %}\n"
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.ambient_evening_hue
+    data:
+      value: '{{ selected_hue }}'
+  - if:
+    - condition: state
+      entity_id: light.licht_wohnzimmer_ambient
+      state: 'on'
+    then:
+    - condition: template
+      value_template: '{{ not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
+        | from_json({})).get(''valid'',false)) }}'
+    - action: light.turn_on
+      target:
+        entity_id: light.licht_wohnzimmer_ambient
+      data:
+        hs_color:
+        - '{{ selected_hue | int }}'
+        - 100
+        brightness: 255
+  mode: single

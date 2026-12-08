@@ -1,0 +1,5 @@
+name: Wohnzimmer Filmeabend Lichtzustand
+min: 0
+max: 255
+mode: text
+icon: mdi:movie-open

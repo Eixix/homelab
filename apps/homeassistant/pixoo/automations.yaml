@@ -1,0 +1,94 @@
+- id: pixoo_display_power
+  alias: 'Pixoo: Anwesenheit und Nacht'
+  description: Tagsüber an; nachts nur mit Licht in Wohn-/Esszimmer oder Küche. Bei sicherer Abwesenheit immer aus.
+  triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id:
+    - light.licht_wohnzimmer
+    - light.licht_wohnzimmer_ambient
+    - light.hangeleuchte_esszimmer
+    - light.deckenlicht_kuche
+    - person.tobias
+    - person.annika
+    - sun.sun
+    - switch.wohnzimmer_filmeabend
+  - trigger: time_pattern
+    minutes: /5
+  actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.pixoo_display_controller
+    data:
+      variables:
+        operation: power
+  mode: restart
+- id: pixoo_forward_notifications
+  alias: 'Pixoo: Benachrichtigungen spiegeln'
+  description: Handy-/HASS-Meldungen spiegeln, ohne Updates und routinemaessige Lueftungs-/Luefterhinweise; zwei Sekunden
+    Sperre gegen doppelte Handyzustellungen.
+  triggers:
+  - trigger: event
+    event_type: call_service
+    event_data:
+      domain: notify
+  - trigger: event
+    event_type: call_service
+    event_data:
+      domain: persistent_notification
+      service: create
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.event.data.domain == ''persistent_notification'' or trigger.event.data.service.startswith(''mobile_app_'')
+      or trigger.event.data.service == ''send_message'' }}'
+  - condition: template
+    value_template: '{{ trigger.event.data.service_data.get(''message'','''')|string|length > 0 and not ((trigger.event.data.service_data.get(''title'','''')
+      ~ '' '' ~ trigger.event.data.service_data.get(''message'','''')) | regex_search(''(?i)update|firmware|aktualisier|neue
+      version'')) }}'
+  - condition: template
+    value_template: '{{ not (trigger.event.data.service_data.get(''title'','''') | regex_search(''(?i)^(lüften lohnt sich|lueften
+      lohnt sich|(?:bad)?lüfter|(?:bad)?luefter|lüftung|lueftung|ventilator)'')) and not (trigger.event.data.service_data.get(''message'','''')
+      | regex_search(''(?i)^(?:der |die )?(?:badlüfter|badluefter|lüfter|luefter|lüftung|lueftung|ventilator)(?:[ :.!]|$)''))
+      }}'
+  actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.pixoo_benachrichtigung
+    data:
+      variables:
+        title: '{{ trigger.event.data.service_data.get(''title'',''HINWEIS'') }}'
+        message: '{{ trigger.event.data.service_data.get(''message'','''') }}'
+  - delay:
+      seconds: 2
+  mode: single
+  max_exceeded: silent
+- id: pixoo_appliance_finished
+  alias: 'Pixoo: Kueche fertig'
+  mode: queued
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.geschirrspuler_betriebszustand
+    - sensor.backofen_betriebszustand
+    from: run
+    to: finished
+  actions:
+  - action: script.pixoo_benachrichtigung
+    data:
+      title: FERTIG
+      message: '{{ ''Geschirr ist sauber!'' if ''geschirrspuler'' in trigger.entity_id else ''Backofen ist fertig!'' }}'
+- id: pixoo_serial_rotation
+  alias: 'Pixoo: Seitenrotation ohne Parallelzugriffe'
+  description: 30-Sekunden-Takt ueber dieselbe Warteschlange wie Licht und Meldungen; kein eigener API-Zugriff.
+  mode: single
+  triggers:
+  - trigger: time_pattern
+    seconds: /30
+  actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.pixoo_display_controller
+    data:
+      variables:
+        operation: rotate
