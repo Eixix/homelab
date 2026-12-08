@@ -6,6 +6,8 @@ The production backup script is [`backup.sh`](../backup.sh). It backs up the rep
 
 Home Assistant recorder history files (`home-assistant_v2.db*`), runtime locks, and logs are excluded because they change continuously while Home Assistant is running. Home Assistant config, `.storage`, auth state, and YAML files remain in the archive.
 
+Traefik access logs and their rotated copies are excluded from the archive. Traefik configuration and certificate state are still included.
+
 ## Production Setup
 
 Create `/etc/homelab-backup.env` with mode `600`:
