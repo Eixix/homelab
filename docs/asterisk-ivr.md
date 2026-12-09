@@ -32,10 +32,12 @@ Kanäle, damit die beiden ausgehenden Gesprächsseiten Platz haben.
 
 ## Telefonmenü der Rufnummer mit Endung 54
 
-Die Ansage für den Tiergarten Ulm fragt nach einer achtstelligen Buchungsnummer.
-Nach erfolgreicher Eingabe bestätigt sie die Buchung für den 04.01.2027.
-Mit Taste 1 folgt die Meldung über technische Schwierigkeiten. Taste 2 spielt
-die hinterlegte Notiz ab. Bei falscher Nummer sind bis zu drei Eingaben möglich.
+Die Ansage für den Zoologischen Garten Augsburg fragt nach einer achtstelligen Buchungsnummer,
+die mit der Raute bestätigt wird. Nach erfolgreicher Eingabe bestätigt sie die
+Buchung für den 04.01.2027. Taste 1 meldet technische Schwierigkeiten und führt
+zur Buchungsauswahl zurück. Taste 2 spielt die hinterlegte Notiz ab. Bei einer
+ungültigen Eingabe folgt eine kurze Aufforderung zur erneuten Eingabe. Insgesamt
+sind bis zu drei Versuche möglich.
 
 ## Geschützter Telefonbaum
 
@@ -235,10 +237,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/asterisk-status/t
 Der Integrationstest verwendet synthetische Anrufe, Loopback-RTP, einen SIP-Mock
 für beide Weiterleitungsziele und einen lokalen HTTP-Mock. Er prüft korrekte Ziele,
 Besetzt-Behandlung, alle drei DTMF-Verfahren, die PIN-Sperre sowie jeden Zweig des
-geschützten Baums und die Rücknavigation. Für die 54 prüft er eine falsche
-Buchungsnummer und beide Menüpfade nach erfolgreicher Eingabe. HA und der
-Unix-Statusdienst werden simuliert. Er lädt keine `.env`, ruft keine Mobilnummer
-an und schaltet kein Gerät.
+geschützten Baums und die Rücknavigation. Für die 54 prüft er die Bestätigung
+per Raute, die erneute Eingabe und den Wechsel von Taste 1 zurück zur Auswahl
+und weiter zur Notiz. HA und der Unix-Statusdienst werden simuliert. Er lädt
+keine `.env`, ruft keine Mobilnummer an und schaltet kein Gerät.
 
 ```bash
 docker build -t homelab-asterisk apps/asterisk

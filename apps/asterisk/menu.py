@@ -217,8 +217,12 @@ class AGI:
         # GET DATA returns a digit string (keep leading zeroes), terminated by #.
         return self.command('GET DATA custom/pin 7000 13')[0]
 
-    def read_booking_number(self):
-        return self.command('GET DATA custom/greeting-54 7000 8')[0]
+    def read_booking_number(self, prompt):
+        # Leave room for # to end an eight-digit entry and reject partial timeouts.
+        digits, status = self.command('GET DATA custom/' + prompt + ' 7000 9')
+        if status.strip() == '(timeout)':
+            return '' if digits else None
+        return digits
 
     def option(self, prompt="home-menu"):
         result = self.command('GET OPTION custom/' + prompt + ' "0123456789*#" 7000')[0]
@@ -319,24 +323,33 @@ def public_menu(agi, config, forward_action=forward, protected=home_menu, attemp
     agi.play('goodbye')
 
 
+def booking_options(agi):
+    while True:
+        choice = agi.option('booking-54')
+        if choice == '1':
+            agi.play('change-54')
+            continue
+        if choice == '2':
+            agi.play('note-54')
+        if choice in ('', '2'):
+            return
+
+
 def number54_menu(agi, config):
     booking = config['booking_number']
     if not booking:
         agi.play('unavailable')
         return
+    prompt = 'greeting-54'
     for _ in range(3):
-        entered = agi.read_booking_number()
-        if not entered:
+        entered = agi.read_booking_number(prompt)
+        if entered is None:
             break
         if hmac.compare_digest(entered, booking):
-            choice = agi.option('booking-54')
-            if choice == '1':
-                agi.play('change-54')
-            elif choice == '2':
-                agi.play('note-54')
-            elif choice:
-                agi.play('invalid')
+            booking_options(agi)
             break
+        prompt = 'retry-54'
+    else:
         agi.play('invalid-54')
     agi.play('goodbye')
 

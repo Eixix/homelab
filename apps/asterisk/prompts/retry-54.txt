@@ -1,0 +1,1 @@
+Die Eingabe war ungültig. Bitte geben Sie Ihre Buchungsnummer erneut ein und bestätigen Sie mit der Raute.

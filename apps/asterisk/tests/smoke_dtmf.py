@@ -239,11 +239,11 @@ def main():
             health = subprocess.run(['python3', '/usr/local/bin/asterisk-healthcheck.py'])
             assert health.returncode == 0, 'IVR healthcheck failed'
 
-            for choice, prompt in [('1', 'change-54'), ('2', 'note-54')]:
-                call('rfc4733', steps=[('01234567', 'greeting-54'), (choice, 'booking-54')],
-                     expected='custom/' + prompt, contact='ivr-54')
-            call('rfc4733', steps=[('12345678', 'greeting-54')],
-                 expected='custom/invalid-54', contact='ivr-54')
+            call('rfc4733', steps=[
+                ('01234567', 'greeting-54'), ('12345678#', 'retry-54'),
+                ('01234567#', 'retry-54'), ('1', 'booking-54'),
+                ('', 'change-54'), ('2', 'booking-54')],
+                 expected='custom/note-54', contact='ivr-54')
             for method in ('rfc4733', 'info', 'inband'):
                 call(method)
             call('rfc4733', delay=8)
