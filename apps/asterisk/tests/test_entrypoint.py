@@ -29,6 +29,29 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("contact_user = ivr", config)
         self.assertIn("expiration = 600\n", config)
         self.assertIn("dtmf_mode = auto\n", config)
+        self.assertIn("context = from-vodafone\n", config)
+        self.assertNotIn("vodafone-54-registration", config)
+
+    def test_second_line_has_distinct_registration_and_contact(self):
+        env = self.environment() | dict(ASTERISK_54_SIP_USER="test-second",
+                                        ASTERISK_54_BOOKING_NUMBER="01234567")
+        with patch.dict(os.environ, env, clear=True):
+            config = entrypoint.render()
+        self.assertIn("contact_user = ivr\n", config)
+        self.assertIn("[vodafone-54-registration]", config)
+        self.assertIn("client_uri = sip:test-second@example.invalid\ncontact_user = ivr-54\n", config)
+        self.assertEqual(config.count("outbound_auth = vodafone-auth\n"), 3)
+        self.assertEqual(config.count("type = auth\n"), 1)
+        self.assertIn("context = from-vodafone-54\n", config)
+        self.assertEqual(config.count("type = identify"), 1)
+
+    def test_second_line_requires_booking_number_and_distinct_identity(self):
+        env = self.environment() | {"ASTERISK_54_SIP_USER": "test-second"}
+        with patch.dict(os.environ, env, clear=True), self.assertRaisesRegex(ValueError, "54_BOOKING_NUMBER"):
+            entrypoint.render()
+        env["ASTERISK_54_SIP_USER"] = env["ASTERISK_SIP_USER"]
+        with patch.dict(os.environ, env, clear=True), self.assertRaisesRegex(ValueError, "must differ"):
+            entrypoint.render()
 
     def test_dtmf_modes(self):
         for mode in ("auto", "auto_info", "rfc4733", "inband", "info"):

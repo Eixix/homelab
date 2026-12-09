@@ -42,6 +42,9 @@ def build_config():
         raise ValueError('ASTERISK_MENU_PIN must contain 6 to 12 digits')
     salt = secrets.token_hex(16)
     pin_hash = hashlib.pbkdf2_hmac('sha256', pin.encode(), bytes.fromhex(salt), PIN_ROUNDS).hex() if pin else ''
+    booking_number = value('54_BOOKING_NUMBER')
+    if booking_number and not re.fullmatch(r'[0-9]{8}', booking_number):
+        raise ValueError('ASTERISK_54_BOOKING_NUMBER must contain 8 digits')
     ha_url = value('HA_URL') or 'http://127.0.0.1:8123'
     url = urllib.parse.urlsplit(ha_url)
     if (url.scheme not in ('http', 'https') or not url.hostname or url.username or url.password
@@ -52,7 +55,7 @@ def build_config():
         raise ValueError('ASTERISK_HA_KITCHEN_ENTITY must be one light or switch entity')
     return dict(mode=value('MODE') or 'local', domain=domain, destinations=destinations,
                 pin_salt=salt, pin_hash=pin_hash, ha_url=ha_url.rstrip('/'),
-                ha_token=value('HA_TOKEN'), ha_entity=entity)
+                ha_token=value('HA_TOKEN'), ha_entity=entity, booking_number=booking_number)
 
 
 def verify_pin(config, entered):
@@ -214,6 +217,9 @@ class AGI:
         # GET DATA returns a digit string (keep leading zeroes), terminated by #.
         return self.command('GET DATA custom/pin 7000 13')[0]
 
+    def read_booking_number(self):
+        return self.command('GET DATA custom/greeting-54 7000 8')[0]
+
     def option(self, prompt="home-menu"):
         result = self.command('GET OPTION custom/' + prompt + ' "0123456789*#" 7000')[0]
         return chr(int(result)) if result and int(result) > 0 else ''
@@ -313,6 +319,28 @@ def public_menu(agi, config, forward_action=forward, protected=home_menu, attemp
     agi.play('goodbye')
 
 
+def number54_menu(agi, config):
+    booking = config['booking_number']
+    if not booking:
+        agi.play('unavailable')
+        return
+    for _ in range(3):
+        entered = agi.read_booking_number()
+        if not entered:
+            break
+        if hmac.compare_digest(entered, booking):
+            choice = agi.option('booking-54')
+            if choice == '1':
+                agi.play('change-54')
+            elif choice == '2':
+                agi.play('note-54')
+            elif choice:
+                agi.play('invalid')
+            break
+        agi.play('invalid-54')
+    agi.play('goodbye')
+
+
 def main():
     os.umask(0o077)
     signal.signal(signal.SIGHUP, lambda *_: sys.exit(0))
@@ -325,6 +353,8 @@ def main():
             home_menu(agi, config)
         elif sys.argv[1:] == ['public']:
             public_menu(agi, config)
+        elif sys.argv[1:] == ['number54']:
+            number54_menu(agi, config)
     except (Hangup, BrokenPipeError):
         pass
     except Exception:

@@ -5,7 +5,7 @@ Piper-Ansagen und DTMF wurden mit einem echten Anruf bestätigt. Die Erweiterung
 um Mobilfunk-Weiterleitungen, den geschützten Telefonbaum und Homelab-Auskünfte ist lokal
 getestet und muss nach dem manuellen Deployment am echten Anschluss abgenommen werden.
 
-## Öffentliches Telefonmenü
+## Öffentliches Telefonmenü der Rufnummer mit Endung 53
 
 Die Begrüßung bietet:
 
@@ -29,6 +29,13 @@ nach der Ansage. Die öffentliche Menüphase hat eine Grenze von 120 Sekunden;
 nach einer Rückkehr aus Weiterleitung oder geschütztem Bereich beginnt diese neu.
 Maximal zwei eingehende Gespräche sind gleichzeitig erlaubt. Asterisk erlaubt vier
 Kanäle, damit die beiden ausgehenden Gesprächsseiten Platz haben.
+
+## Telefonmenü der Rufnummer mit Endung 54
+
+Die Ansage für den Tiergarten Ulm fragt nach einer achtstelligen Buchungsnummer.
+Nach erfolgreicher Eingabe bestätigt sie die Buchung für den 04.01.2027.
+Mit Taste 1 folgt die Meldung über technische Schwierigkeiten. Taste 2 spielt
+die hinterlegte Notiz ab. Bei falscher Nummer sind bis zu drei Eingaben möglich.
 
 ## Geschützter Telefonbaum
 
@@ -64,7 +71,7 @@ wird in der Küchenlicht-Konfiguration abgelehnt.
 Containername sind `asterisk`; der Auskunftsdienst heißt `asterisk-status`. Das
 Projekt heißt `homelab`. Im manuellen GitHub-Deployment-Workflow für dieses Update
 **`asterisk asterisk-status`** ins Feld `services` eintragen. `all` enthält beide
-Dienste ebenfalls. Es sind keine zusätzlichen `.env`-Variablen nötig.
+Dienste ebenfalls.
 
 Alle echten Werte stehen ausschließlich in der ignorierten `.env` beziehungsweise
 im GitHub-Secret `ENV_FILE`. Der Deploy-Job überschreibt die Server-`.env` mit
@@ -80,6 +87,8 @@ auf den Server. `.env.example` und `.env.local.example` enthalten leere Werte.
 | `ASTERISK_SIP_DOMAIN` | Domain der SIP-Identität |
 | `ASTERISK_AUTH_USERNAME` | SIP-Authentifizierungsname |
 | `ASTERISK_SIP_PASSWORD` | SIP-Passwort |
+| `ASTERISK_54_SIP_USER` | SIP-Identität der 54; leer lassen, solange die zweite Registrierung deaktiviert ist |
+| `ASTERISK_54_BOOKING_NUMBER` | Achtstellige Buchungsnummer für das Menü der 54 |
 | `ASTERISK_INBOUND_SBC` | Provider-Hostname oder Quellnetz für eingehende Anrufe |
 | `ASTERISK_OUTBOUND_PROXY` | Optional Proxy-Host mit Port, ohne `sip:` und `;lr` |
 | `ASTERISK_REGISTRATION_EXPIRATION` | Sekunden, Standard 3600; Wert aus erfolgreichem baresip-Test übernehmen |
@@ -100,6 +109,11 @@ im Vodafone-Modus den Start. Fehlende Zielnummern deaktivieren nur die jeweilige
 Weiterleitung. Ohne PIN ist der gesamte geschützte Bereich deaktiviert. Fehlende
 HA-Werte deaktivieren nur HA-Funktionen; die Homelab-Auskunft bleibt nach korrektem
 Passwort verfügbar, auch wenn Home Assistant ausgefallen ist.
+
+Die 54 verwendet dieselben SIP-Zugangsdaten, denselben Registrar, dieselbe
+SIP-Domain und denselben eingehenden SBC wie die 53. Vodafone muss beide
+SIP-Identitäten mit diesen Zugangsdaten registrieren können. Sobald
+`ASTERISK_54_SIP_USER` gesetzt ist, muss auch die Buchungsnummer gesetzt sein.
 
 Die Zugangsdaten werden pro Zugang geprüft, nicht anhand der Anrufernummer. Pro
 Anruf sind insgesamt drei PIN-Versuche möglich, auch nach Rückkehr ins öffentliche
@@ -160,7 +174,9 @@ Tastensignalen SIP-/SDP-Adressen, eingehende RTP-Pakete und die Host-/Router-Fir
 prüfen. SIP/RTP gezielt für die Provider-Netze freigeben, keine pauschale
 Internet-Freigabe. Registrar, eingehender SBC und Medienserver können verschieden
 sein. Die Zuordnung des Providers erfolgt über dessen Quellen, nicht die Caller-ID.
-Der REGISTER-Contact heißt `ivr`; nur dieses eingehende Rufziel ist freigegeben.
+Der REGISTER-Contact `ivr` führt zum Menü der 53, `ivr-54` zum Menü der 54.
+Der Vodafone-SBC muss den jeweiligen Contact als Rufziel verwenden. Nach
+dem Deployment beide Rufnummern separat anrufen und die Begrüßungen prüfen.
 
 baresip mit derselben Identität vor dem Asterisk-Test beenden, damit sich die
 Registrierungen nicht ersetzen. Die funktionierende baresip-Konfiguration ist die
@@ -183,7 +199,7 @@ Container-Umgebung. Updates können Gespräche unterbrechen. Vor Wartung mit
 `asterisk -rx 'core show channels count'` im Container auf aktive Gespräche prüfen.
 Der Service verwendet `restart: unless-stopped`; ein `unhealthy`-Status allein
 löst keinen Neustart aus. Der Healthcheck prüft SIP-/AGI-/Dial-/Bridge-Module,
-Dialplan und Endpoint sowie im Vodafone-Modus die Registrierung. Er ruft keine
+Dialplan und Endpoint sowie im Vodafone-Modus beide aktivierten Registrierungen. Er ruft keine
 Mobilnummer an und schaltet keine Lampe.
 
 Die SIP- und Menü-Konfiguration entsteht beim Start im tmpfs unter `/run/asterisk`
@@ -219,8 +235,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s apps/asterisk-status/t
 Der Integrationstest verwendet synthetische Anrufe, Loopback-RTP, einen SIP-Mock
 für beide Weiterleitungsziele und einen lokalen HTTP-Mock. Er prüft korrekte Ziele,
 Besetzt-Behandlung, alle drei DTMF-Verfahren, die PIN-Sperre sowie jeden Zweig des
-geschützten Baums und die Rücknavigation. HA und der Unix-Statusdienst werden
-simuliert. Er lädt keine `.env`, ruft keine Mobilnummer an und schaltet kein Gerät.
+geschützten Baums und die Rücknavigation. Für die 54 prüft er eine falsche
+Buchungsnummer und beide Menüpfade nach erfolgreicher Eingabe. HA und der
+Unix-Statusdienst werden simuliert. Er lädt keine `.env`, ruft keine Mobilnummer
+an und schaltet kein Gerät.
 
 ```bash
 docker build -t homelab-asterisk apps/asterisk

@@ -32,6 +32,15 @@ class HealthTests(unittest.TestCase):
         with patch.object(healthcheck, "cli", return_value="0 modules loaded"):
             self.assertFalse(healthcheck.healthy("local"))
 
+    def test_second_line_requires_both_registrations_and_menu(self):
+        responses = self.responses("vodafone")
+        responses[1] += "\n2. AGI(/usr/local/bin/menu.py,number54)"
+        with patch.object(healthcheck, "cli", side_effect=responses):
+            self.assertFalse(healthcheck.healthy("vodafone", second_line=True))
+        responses[-1] += "\n vodafone-54-registration/sip:example.invalid vodafone-54-auth Registered"
+        with patch.object(healthcheck, "cli", side_effect=responses):
+            self.assertTrue(healthcheck.healthy("vodafone", second_line=True))
+
     def test_cli_timeout_fails_without_exposing_output(self):
         with patch.object(healthcheck, "cli", side_effect=subprocess.TimeoutExpired("asterisk", 2)), patch("builtins.print") as log:
             self.assertEqual(healthcheck.main(), 1)

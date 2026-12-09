@@ -16,6 +16,20 @@ def setting(name, default="", required=False):
     return value.replace(";", "\\;")
 
 
+def registration(name, contact, user, provider, expiration, proxy):
+    return f"""[{name}-registration]
+type = registration
+transport = transport-udp
+outbound_auth = vodafone-auth
+server_uri = sip:{provider['REGISTRAR']}
+client_uri = sip:{user}@{provider['SIP_DOMAIN']}
+contact_user = {contact}
+retry_interval = 60
+forbidden_retry_interval = 600
+expiration = {expiration}
+{proxy}"""
+
+
 def render():
     mode = setting("MODE", "local")
     if mode == "local":
@@ -39,6 +53,16 @@ def render():
             nat += f"{option} = {value}\n"
     proxy = setting("OUTBOUND_PROXY")
     proxy = f"outbound_proxy = sip:{proxy}\\;lr\n" if proxy else ""
+    registrations = registration("vodafone", "ivr", v["SIP_USER"], v, expiration, proxy)
+    context = "from-vodafone"
+    second_user = setting("54_SIP_USER")
+    if second_user:
+        if second_user.casefold() == v["SIP_USER"].casefold():
+            raise ValueError("ASTERISK_54_SIP_USER must differ from ASTERISK_SIP_USER")
+        if not setting("54_BOOKING_NUMBER"):
+            raise ValueError("ASTERISK_54_BOOKING_NUMBER must be configured")
+        registrations += registration("vodafone-54", "ivr-54", second_user, v, expiration, proxy)
+        context = "from-vodafone-54"
     return f"""[global]
 type = global
 endpoint_identifier_order = ip
@@ -52,21 +76,11 @@ type = auth
 auth_type = userpass
 username = {v['AUTH_USERNAME']}
 password = {v['SIP_PASSWORD']}
-[vodafone-registration]
-type = registration
-transport = transport-udp
-outbound_auth = vodafone-auth
-server_uri = sip:{v['REGISTRAR']}
-client_uri = sip:{v['SIP_USER']}@{v['SIP_DOMAIN']}
-contact_user = ivr
-retry_interval = 60
-forbidden_retry_interval = 600
-expiration = {expiration}
-{proxy}
+{registrations}
 [vodafone]
 type = endpoint
 transport = transport-udp
-context = from-vodafone
+context = {context}
 outbound_auth = vodafone-auth
 from_user = {v['SIP_USER']}
 from_domain = {v['SIP_DOMAIN']}

@@ -26,7 +26,7 @@ def cli(command):
     return subprocess.run(['asterisk', '-rx', command], capture_output=True, text=True, timeout=3)
 
 
-def call(method, delay=1, steps=None, expected="custom/forward-fallback"):
+def call(method, delay=1, steps=None, expected="custom/forward-fallback", contact="ivr"):
     steps = [("1", delay)] if steps is None else steps
     sip = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sip.bind(('127.0.0.1', 0))
@@ -37,8 +37,8 @@ def call(method, delay=1, steps=None, expected="custom/forward-fallback"):
     sip_port, rtp_port = sip.getsockname()[1], rtp.getsockname()[1]
     call_id = uuid.uuid4().hex
     from_header = f'<sip:test@127.0.0.1>;tag={call_id[:10]}'
-    to_header = '<sip:ivr@127.0.0.1>'
-    target = 'sip:ivr@127.0.0.1:5060'
+    to_header = f'<sip:{contact}@127.0.0.1>'
+    target = f'sip:{contact}@127.0.0.1:5060'
     offset = len(LOG.read_text())
 
     def request(method_name, cseq, body='', content_type=None):
@@ -216,6 +216,7 @@ def main():
     status_server = socketserver.ThreadingUnixStreamServer('/run/ivr-status/status.sock', StatusHandler)
     threading.Thread(target=status_server.serve_forever, daemon=True).start()
     os.environ.update(ASTERISK_MENU_PIN='012345', ASTERISK_HA_TOKEN='synthetic-test-token',
+                      ASTERISK_54_BOOKING_NUMBER='01234567',
                       ASTERISK_HA_URL=f'http://127.0.0.1:{server.server_port}',
                       ASTERISK_HA_KITCHEN_ENTITY='light.synthetic_kitchen')
     with LOG.open('w') as log:
@@ -238,6 +239,11 @@ def main():
             health = subprocess.run(['python3', '/usr/local/bin/asterisk-healthcheck.py'])
             assert health.returncode == 0, 'IVR healthcheck failed'
 
+            for choice, prompt in [('1', 'change-54'), ('2', 'note-54')]:
+                call('rfc4733', steps=[('01234567', 'greeting-54'), (choice, 'booking-54')],
+                     expected='custom/' + prompt, contact='ivr-54')
+            call('rfc4733', steps=[('12345678', 'greeting-54')],
+                 expected='custom/invalid-54', contact='ivr-54')
             for method in ('rfc4733', 'info', 'inband'):
                 call(method)
             call('rfc4733', delay=8)
