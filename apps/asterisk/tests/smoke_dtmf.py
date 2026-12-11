@@ -92,7 +92,7 @@ def call(method, delay=1, steps=None, expected="custom/forward-fallback", contac
         wait_offset = offset
         for digits, pause in steps:
             if isinstance(pause, str):
-                for frame in range(1000):
+                for frame in range(2000):
                     packet(b'\xd5' * 160)
                     if frame >= 15 and 'custom/' + pause in LOG.read_text()[wait_offset:]:
                         break
@@ -216,7 +216,7 @@ def main():
     status_server = socketserver.ThreadingUnixStreamServer('/run/ivr-status/status.sock', StatusHandler)
     threading.Thread(target=status_server.serve_forever, daemon=True).start()
     os.environ.update(ASTERISK_MENU_PIN='012345', ASTERISK_HA_TOKEN='synthetic-test-token',
-                      ASTERISK_54_BOOKING_NUMBER='01234567',
+                      ASTERISK_54_BOOKING_NUMBER='0123',
                       ASTERISK_HA_URL=f'http://127.0.0.1:{server.server_port}',
                       ASTERISK_HA_KITCHEN_ENTITY='light.synthetic_kitchen')
     with LOG.open('w') as log:
@@ -240,10 +240,11 @@ def main():
             assert health.returncode == 0, 'IVR healthcheck failed'
 
             call('rfc4733', steps=[
-                ('01234567', 'greeting-54'), ('12345678#', 'retry-54'),
-                ('01234567#', 'retry-54'), ('1', 'booking-54'),
-                ('', 'change-54'), ('2', 'booking-54')],
-                 expected='custom/note-54', contact='ivr-54')
+                ('0123', 'greeting-54'), ('1234#', 'retry-54'),
+                ('0123#', 'retry-54'), ('1', 'booking-54'),
+                ('', 'change-54'), ('2', 'booking-54'), ('', 'note-54'),
+                ('1', 'booking-54')],
+                 expected='custom/change-54', contact='ivr-54')
             for method in ('rfc4733', 'info', 'inband'):
                 call(method)
             call('rfc4733', delay=8)

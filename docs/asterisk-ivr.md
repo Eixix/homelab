@@ -32,12 +32,14 @@ Kanäle, damit die beiden ausgehenden Gesprächsseiten Platz haben.
 
 ## Telefonmenü der Rufnummer mit Endung 54
 
-Die Ansage für den Zoologischen Garten Augsburg fragt nach einer achtstelligen Buchungsnummer,
+Die Ansage für den Zoologischen Garten Augsburg fragt nach einer vierstelligen Buchungsnummer,
 die mit der Raute bestätigt wird. Nach erfolgreicher Eingabe bestätigt sie die
 Buchung für den 04.01.2027. Taste 1 meldet technische Schwierigkeiten und führt
-zur Buchungsauswahl zurück. Taste 2 spielt die hinterlegte Notiz ab. Bei einer
-ungültigen Eingabe folgt eine kurze Aufforderung zur erneuten Eingabe. Insgesamt
-sind bis zu drei Versuche möglich.
+zur Buchungsauswahl zurück. Taste 2 spielt die hinterlegte Notiz ab und führt
+ebenfalls zur Buchungsauswahl zurück. Bei einer ungültigen Eingabe folgt eine
+kurze Aufforderung zur erneuten Eingabe. Insgesamt sind bis zu drei Versuche
+möglich. Die Eingabe und die Menüauswahl warten jeweils bis zu 30 Sekunden.
+Das Gespräch ist auf fünf Minuten begrenzt.
 
 ## Geschützter Telefonbaum
 
@@ -90,7 +92,7 @@ auf den Server. `.env.example` und `.env.local.example` enthalten leere Werte.
 | `ASTERISK_AUTH_USERNAME` | SIP-Authentifizierungsname |
 | `ASTERISK_SIP_PASSWORD` | SIP-Passwort |
 | `ASTERISK_54_SIP_USER` | SIP-Identität der 54; leer lassen, solange die zweite Registrierung deaktiviert ist |
-| `ASTERISK_54_BOOKING_NUMBER` | Achtstellige Buchungsnummer für das Menü der 54 |
+| `ASTERISK_54_BOOKING_NUMBER` | Vierstellige Buchungsnummer für das Menü der 54 |
 | `ASTERISK_INBOUND_SBC` | Provider-Hostname oder Quellnetz für eingehende Anrufe |
 | `ASTERISK_OUTBOUND_PROXY` | Optional Proxy-Host mit Port, ohne `sip:` und `;lr` |
 | `ASTERISK_REGISTRATION_EXPIRATION` | Sekunden, Standard 3600; Wert aus erfolgreichem baresip-Test übernehmen |
@@ -238,8 +240,8 @@ Der Integrationstest verwendet synthetische Anrufe, Loopback-RTP, einen SIP-Mock
 für beide Weiterleitungsziele und einen lokalen HTTP-Mock. Er prüft korrekte Ziele,
 Besetzt-Behandlung, alle drei DTMF-Verfahren, die PIN-Sperre sowie jeden Zweig des
 geschützten Baums und die Rücknavigation. Für die 54 prüft er die Bestätigung
-per Raute, die erneute Eingabe und den Wechsel von Taste 1 zurück zur Auswahl
-und weiter zur Notiz. HA und der Unix-Statusdienst werden simuliert. Er lädt
+per Raute, die erneute Eingabe und die Rückkehr zur Buchungsauswahl nach beiden
+Ansagen. HA und der Unix-Statusdienst werden simuliert. Er lädt
 keine `.env`, ruft keine Mobilnummer an und schaltet kein Gerät.
 
 ```bash

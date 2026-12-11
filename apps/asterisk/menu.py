@@ -19,6 +19,8 @@ import urllib.request
 CONFIG = Path('/run/asterisk/menu.json')
 RATE_LIMIT = Path('/run/asterisk/menu-attempts.json')
 PIN_ROUNDS = 200_000
+BOOKING_DIGITS = 4
+BOOKING_TIMEOUT_MS = 30_000
 
 
 def build_config():
@@ -43,8 +45,8 @@ def build_config():
     salt = secrets.token_hex(16)
     pin_hash = hashlib.pbkdf2_hmac('sha256', pin.encode(), bytes.fromhex(salt), PIN_ROUNDS).hex() if pin else ''
     booking_number = value('54_BOOKING_NUMBER')
-    if booking_number and not re.fullmatch(r'[0-9]{8}', booking_number):
-        raise ValueError('ASTERISK_54_BOOKING_NUMBER must contain 8 digits')
+    if booking_number and not re.fullmatch(rf'[0-9]{{{BOOKING_DIGITS}}}', booking_number):
+        raise ValueError(f'ASTERISK_54_BOOKING_NUMBER must contain {BOOKING_DIGITS} digits')
     ha_url = value('HA_URL') or 'http://127.0.0.1:8123'
     url = urllib.parse.urlsplit(ha_url)
     if (url.scheme not in ('http', 'https') or not url.hostname or url.username or url.password
@@ -218,14 +220,14 @@ class AGI:
         return self.command('GET DATA custom/pin 7000 13')[0]
 
     def read_booking_number(self, prompt):
-        # Leave room for # to end an eight-digit entry and reject partial timeouts.
-        digits, status = self.command('GET DATA custom/' + prompt + ' 7000 9')
+        # Allow one more digit so the expected digits alone cannot submit the entry.
+        digits, status = self.command(f'GET DATA custom/{prompt} {BOOKING_TIMEOUT_MS} {BOOKING_DIGITS + 1}')
         if status.strip() == '(timeout)':
             return '' if digits else None
         return digits
 
-    def option(self, prompt="home-menu"):
-        result = self.command('GET OPTION custom/' + prompt + ' "0123456789*#" 7000')[0]
+    def option(self, prompt="home-menu", timeout_ms=7000):
+        result = self.command(f'GET OPTION custom/{prompt} "0123456789*#" {timeout_ms}')[0]
         return chr(int(result)) if result and int(result) > 0 else ''
 
     def variable(self, name):
@@ -325,14 +327,13 @@ def public_menu(agi, config, forward_action=forward, protected=home_menu, attemp
 
 def booking_options(agi):
     while True:
-        choice = agi.option('booking-54')
+        choice = agi.option('booking-54', timeout_ms=BOOKING_TIMEOUT_MS)
+        if not choice:
+            return
         if choice == '1':
             agi.play('change-54')
-            continue
-        if choice == '2':
+        elif choice == '2':
             agi.play('note-54')
-        if choice in ('', '2'):
-            return
 
 
 def number54_menu(agi, config):

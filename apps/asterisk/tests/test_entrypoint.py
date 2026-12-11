@@ -34,7 +34,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_second_line_has_distinct_registration_and_contact(self):
         env = self.environment() | dict(ASTERISK_54_SIP_USER="test-second",
-                                        ASTERISK_54_BOOKING_NUMBER="01234567")
+                                        ASTERISK_54_BOOKING_NUMBER="0123")
         with patch.dict(os.environ, env, clear=True):
             config = entrypoint.render()
         self.assertIn("contact_user = ivr\n", config)
