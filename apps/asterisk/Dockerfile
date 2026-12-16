@@ -13,7 +13,7 @@ RUN set -eu; mkdir /sounds; for text in /prompts/*.txt; do name=$(basename "$tex
     done
 
 FROM alpine:3.22
-RUN apk add --no-cache asterisk tzdata python3 \
+RUN apk add --no-cache asterisk ca-certificates tzdata python3 \
     && rm -rf /etc/asterisk \
     && mkdir -p /etc/asterisk /run/asterisk /var/log/asterisk /var/spool/asterisk /var/lib/asterisk/db \
     && chown -R root:root /run/asterisk /var/log/asterisk /var/spool/asterisk /var/lib/asterisk

@@ -15,7 +15,7 @@ services:
       LOGIN_RATELIMIT_SECONDS: "60"
       LOGIN_RATELIMIT_MAX_BURST: "10"
       SMTP_HOST: ${SMTP_SERVER}
-      SMTP_FROM: vaultwarden@${DOMAIN_EXTERNAL}
+      SMTP_FROM: ${SMTP_FROM:-noreply@${DOMAIN_EXTERNAL}}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Vaultwarden}
       SMTP_PORT: ${SMTP_PORT}
       SMTP_SECURITY: ${SMTP_SECURITY:-starttls}

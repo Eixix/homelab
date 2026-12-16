@@ -26,7 +26,7 @@ class FakeAGI:
 
     def play(self, prompt): self.commands.append(('play', prompt))
     def read_pin(self): return next(self.pins)
-    def option(self, prompt="home-menu"):
+    def option(self, prompt="home-menu", timeout_ms=7000):
         self.prompts.append(prompt)
         return next(self.choices)
     def execute(self, app, args): self.commands.append((app, args))
@@ -240,3 +240,56 @@ class MenuTests(unittest.TestCase):
             menu.home_menu(agi, self.config(), attempt=lambda: True,
                            action=lambda *a: self.fail('Action on silence'),
                            control=lambda *a: self.fail('Status on silence'))
+
+    def test_shared_smtp_does_not_activate_booking_mail_without_a_recipient(self):
+        config = self.config(ASTERISK_54_MAIL_FROM='booking@example.invalid')
+        self.assertEqual(config['booking_mail'], {})
+
+    def test_booking_mail_has_fixed_addresses_and_requires_tls_before_login(self):
+        config = self.config(ASTERISK_54_MAIL_FROM='booking@example.invalid',
+                             ASTERISK_54_MAIL_TO='guest@example.invalid',
+                             ASTERISK_54_SMTP_HOST='smtp.example.invalid',
+                             ASTERISK_54_SMTP_USERNAME='fake-login',
+                             ASTERISK_54_SMTP_PASSWORD='fake-password')
+        with patch.object(menu.smtplib, 'SMTP') as smtp:
+            menu.send_booking_confirmation(config['booking_mail'])
+        smtp.assert_called_once_with('smtp.example.invalid', 587, timeout=5)
+        client = smtp.return_value
+        self.assertEqual([call[0] for call in client.method_calls],
+                         ['starttls', 'login', 'send_message', 'close'])
+        client.login.assert_called_once_with('fake-login', 'fake-password')
+        message = client.send_message.call_args.args[0]
+        self.assertEqual(message['To'].addresses[0].addr_spec, 'guest@example.invalid')
+        self.assertIn('Sonntag, 07.03.2027', message.get_content())
+        self.assertIn('Wilhelma – Zoologisch-Botanischer Garten Stuttgart', message.get_content())
+        self.assertIn('Wilhelma 13, 70376 Stuttgart', message.get_content())
+
+    def test_only_key_three_sends_once_and_later_calls_announce_confirmation(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(menu, 'send_booking_confirmation') as send:
+            marker = Path(tmp) / 'booking.confirmed'
+            config = {'booking_mail': {'sender': 'booking@example.invalid'}}
+            agi = FakeAGI(choices=['2', ''])
+            menu.booking_options(agi, config, marker)
+            send.assert_not_called()
+            self.assertFalse(marker.exists())
+
+            agi = FakeAGI(choices=['3'])
+            menu.booking_options(agi, config, marker)
+            self.assertEqual(agi.commands, [('play', 'confirmed-54')])
+            self.assertTrue(marker.exists())
+
+            agi = FakeAGI(choices=['3', ''])
+            menu.booking_options(agi, config, marker)
+            self.assertEqual(agi.prompts, ['already-confirmed-54'] * 2)
+            send.assert_called_once_with(config['booking_mail'])
+
+    def test_smtp_failure_allows_a_later_attempt(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            menu, 'send_booking_confirmation', side_effect=[OSError('synthetic error'), None]
+        ):
+            marker = Path(tmp) / 'booking.confirmed'
+            config = {'booking_mail': {'sender': 'booking@example.invalid'}}
+            with patch('sys.stderr', io.StringIO()):
+                self.assertEqual(menu.confirm_booking(config, marker), 'confirmation-failed-54')
+            self.assertFalse(marker.exists())
+            self.assertEqual(menu.confirm_booking(config, marker), 'confirmed-54')

@@ -243,8 +243,8 @@ def main():
                 ('0123', 'greeting-54'), ('1234#', 'retry-54'),
                 ('0123#', 'retry-54'), ('1', 'booking-54'),
                 ('', 'change-54'), ('2', 'booking-54'), ('', 'note-54'),
-                ('1', 'booking-54')],
-                 expected='custom/change-54', contact='ivr-54')
+                ('3', 'booking-54')],
+                 expected='custom/confirmation-failed-54', contact='ivr-54')
             for method in ('rfc4733', 'info', 'inband'):
                 call(method)
             call('rfc4733', delay=8)

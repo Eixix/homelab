@@ -32,14 +32,59 @@ Kanäle, damit die beiden ausgehenden Gesprächsseiten Platz haben.
 
 ## Telefonmenü der Rufnummer mit Endung 54
 
-Die Ansage für den Zoologischen Garten Augsburg fragt nach einer vierstelligen Buchungsnummer,
-die mit der Raute bestätigt wird. Nach erfolgreicher Eingabe bestätigt sie die
-Buchung für den 04.01.2027. Taste 1 meldet technische Schwierigkeiten und führt
-zur Buchungsauswahl zurück. Taste 2 spielt die hinterlegte Notiz ab und führt
-ebenfalls zur Buchungsauswahl zurück. Bei einer ungültigen Eingabe folgt eine
-kurze Aufforderung zur erneuten Eingabe. Insgesamt sind bis zu drei Versuche
-möglich. Die Eingabe und die Menüauswahl warten jeweils bis zu 30 Sekunden.
-Das Gespräch ist auf fünf Minuten begrenzt.
+Das Menü fragt nach der vierstelligen Nummer der Buchungsanfrage und schließt
+die Eingabe mit der Raute ab. Danach nennt es die Anfrage für Sonntag, den
+07.03.2027, in der Wilhelma – Zoologisch-Botanischer Garten Stuttgart.
+
+- Taste 1 spielt die Ansage zum Ändern der Buchung.
+- Taste 2 spielt die hinterlegte persönliche Notiz.
+- Taste 3 bestätigt den Termin und sendet Datum, Ort und Anfahrt an die fest
+  hinterlegte E-Mail-Adresse.
+
+Nach Übernahme der E-Mail durch den SMTP-Server speichert Asterisk die Bestätigung
+in `data/asterisk/db/wilhelma-2027-03-07.confirmed`. Weitere Anrufe melden den
+bestätigten Termin. Scheitert der Versand, hört der Anrufer eine Fehlermeldung
+und kann bei einem neuen Anruf erneut bestätigen. Bei einem Verbindungsabbruch
+während der SMTP-Annahme kann der Versandstatus unklar bleiben. Das Telefonmenü
+verwaltet den vereinbarten Termin, der Ticketkauf läuft über die Wilhelma.
+
+Für die Buchungsnummer gibt es bis zu drei Versuche. Eingabe und Menüauswahl
+warten jeweils bis zu 30 Sekunden. Das Gespräch ist auf fünf Minuten begrenzt.
+
+### SMTP für Asterisk und Vaultwarden
+
+Beide Dienste verwenden Mailjet und senden als `noreply@betz.coffee`.
+Die Domain `betz.coffee` in Mailjet verifizieren und SPF und DKIM nach den
+Mailjet-Angaben einrichten. Unter „SMTP and SEND API settings“ stehen der
+API Key für `SMTP_USERNAME` und der Secret Key für `SMTP_KEY`.
+[Mailjet SMTP](https://documentation.mailjet.com/hc/en-us/articles/360043229473-How-can-I-configure-my-SMTP-parameters)
+[Domain-Verifizierung](https://dev.mailjet.com/docs/email-api/getting-started/verify-your-domain)
+
+```dotenv
+SMTP_SERVER=in-v3.mailjet.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=
+SMTP_KEY=
+SMTP_FROM=noreply@betz.coffee
+ASTERISK_54_MAIL_TO=
+```
+
+`ASTERISK_54_MAIL_TO` enthält die Empfängeradresse für die Buchungsbestätigung.
+Ohne diese Adresse bleibt der Versand für Asterisk deaktiviert. Für Port 465 mit
+direktem TLS kann `SMTP_SECURITY=force_tls` verwendet werden.
+
+Für den lokalen Betrieb die Werte in der ignorierten `.env` eintragen. Für
+Produktion im GitHub-Repository unter **Settings → Secrets and variables →
+Actions** das bestehende Repository-Secret `ENV_FILE` aktualisieren. Sein Inhalt
+ist die vollständige Produktions-`.env`. Die vorhandenen SMTP-Zeilen darin
+ersetzen und die übrigen Einstellungen beibehalten. Danach den Workflow
+**Deploy Homelab** mit `asterisk vaultwarden` im Feld `services` manuell starten.
+
+Falls Vaultwarden SMTP-Einstellungen in `/data/config.json` gespeichert hat,
+haben diese Vorrang vor den Umgebungsvariablen. In diesem Fall die SMTP-Werte auch
+in der Vaultwarden-Verwaltung unter `/admin` aktualisieren.
+[Vaultwarden-Konfiguration](https://github.com/dani-garcia/vaultwarden/discussions/6035)
 
 ## Geschützter Telefonbaum
 
@@ -208,7 +253,7 @@ Mobilnummer an und schaltet keine Lampe.
 
 Die SIP- und Menü-Konfiguration entsteht beim Start im tmpfs unter `/run/asterisk`
 mit Modus 600. Der PIN liegt dort nur als gesalzener PBKDF2-Hash; der HA-Token muss
-für API-Aufrufe lesbar bleiben. Danach werden `ASTERISK_*` aus der Asterisk-
+für API-Aufrufe lesbar bleiben, ebenso das SMTP-Passwort für den Versand. Danach werden `ASTERISK_*` aus der Asterisk-
 Prozessumgebung entfernt. Docker speichert die ursprünglichen Umgebungsvariablen
 weiterhin: `docker inspect` und `docker compose config` ohne `--quiet` können
 Secrets anzeigen. Nicht unverändert teilen. AGI-/DTMF-/SIP-Debugging kann PINs,
@@ -216,8 +261,8 @@ Rufnummern und Authentifizierungsdaten offenlegen und bleibt im Normalbetrieb au
 
 Die Container-Capabilities sind entfernt; der Prozess läuft als Container-root.
 Docker-Logs sind auf drei Dateien zu je 10 MB begrenzt. Die interne Asterisk-
-Datenbank liegt unter `data/asterisk/db`; die Anwendung speichert dort keine
-Gesprächs- oder HA-Daten. `.env` und `data/` liegen im Umfang des Repo-Backups.
+Datenbank und die Bestätigung der 54 liegen unter `data/asterisk/db`.
+`.env` und `data/` liegen im Umfang des Repo-Backups.
 Für eine konsistente manuelle SQLite-Kopie den Service vorher stoppen. Bei
 künftigem fachlichem Datenbankeinsatz einen SQLite-Backup-Schritt ergänzen.
 Zur Wiederherstellung den passenden Git-Stand, die geschützte `.env` und bei Bedarf
@@ -240,8 +285,10 @@ Der Integrationstest verwendet synthetische Anrufe, Loopback-RTP, einen SIP-Mock
 für beide Weiterleitungsziele und einen lokalen HTTP-Mock. Er prüft korrekte Ziele,
 Besetzt-Behandlung, alle drei DTMF-Verfahren, die PIN-Sperre sowie jeden Zweig des
 geschützten Baums und die Rücknavigation. Für die 54 prüft er die Bestätigung
-per Raute, die erneute Eingabe und die Rückkehr zur Buchungsauswahl nach beiden
-Ansagen. HA und der Unix-Statusdienst werden simuliert. Er lädt
+per Raute, die erneute Eingabe, die Rückkehr zur Buchungsauswahl nach beiden
+Ansagen und die Fehlermeldung bei Taste 3 ohne SMTP-Konfiguration. Der Versand
+und die Speicherung der Bestätigung werden in separaten Unit-Tests mit
+simuliertem SMTP geprüft. HA und der Unix-Statusdienst werden simuliert. Er lädt
 keine `.env`, ruft keine Mobilnummer an und schaltet kein Gerät.
 
 ```bash

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """Bounded public phone tree and PIN-gated home automation and read-only status."""
+from contextlib import closing
+from email.errors import HeaderParseError
+from email.headerregistry import Address
+from email.message import EmailMessage
+from email.utils import formatdate
 import fcntl
 import hashlib
 import hmac
@@ -9,7 +14,9 @@ from pathlib import Path
 import re
 import secrets
 import signal
+import smtplib
 import socket
+import ssl
 import sys
 import time
 import urllib.error
@@ -21,12 +28,40 @@ RATE_LIMIT = Path('/run/asterisk/menu-attempts.json')
 PIN_ROUNDS = 200_000
 BOOKING_DIGITS = 4
 BOOKING_TIMEOUT_MS = 30_000
+BOOKING_CONFIRMATION = Path('/var/lib/asterisk/db/wilhelma-2027-03-07.confirmed')
+
+
+def booking_mail_config(value):
+    recipient = value('54_MAIL_TO')
+    if not recipient:
+        return {}
+    sender = value('54_MAIL_FROM')
+    host = value('54_SMTP_HOST')
+    port = value('54_SMTP_PORT') or '587'
+    security = value('54_SMTP_SECURITY') or 'starttls'
+    username = value('54_SMTP_USERNAME')
+    password = value('54_SMTP_PASSWORD')
+    if not re.fullmatch(r'[a-zA-Z0-9.-]+', host):
+        raise ValueError('ASTERISK_54_SMTP_HOST must be an SMTP hostname')
+    if not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535:
+        raise ValueError('ASTERISK_54_SMTP_PORT must be 1..65535')
+    if security not in ('starttls', 'force_tls'):
+        raise ValueError('ASTERISK_54_SMTP_SECURITY must be starttls or force_tls')
+    if bool(username) != bool(password):
+        raise ValueError('ASTERISK_54_SMTP_USERNAME and ASTERISK_54_SMTP_PASSWORD must be set together')
+    for name, address in (('FROM', sender), ('TO', recipient)):
+        try:
+            Address(addr_spec=address)
+        except (ValueError, HeaderParseError):
+            raise ValueError(f'ASTERISK_54_MAIL_{name} must be a single email address') from None
+    return dict(host=host, port=int(port), security=security, sender=sender,
+                recipient=recipient, username=username, password=password)
 
 
 def build_config():
     def value(name):
         result = os.environ.get('ASTERISK_' + name, '')
-        if any(ord(c) < 32 for c in result):
+        if any(ord(c) < 32 or ord(c) == 127 for c in result):
             raise ValueError('ASTERISK_' + name + ' contains control characters')
         return result
 
@@ -57,7 +92,8 @@ def build_config():
         raise ValueError('ASTERISK_HA_KITCHEN_ENTITY must be one light or switch entity')
     return dict(mode=value('MODE') or 'local', domain=domain, destinations=destinations,
                 pin_salt=salt, pin_hash=pin_hash, ha_url=ha_url.rstrip('/'),
-                ha_token=value('HA_TOKEN'), ha_entity=entity, booking_number=booking_number)
+                ha_token=value('HA_TOKEN'), ha_entity=entity, booking_number=booking_number,
+                booking_mail=booking_mail_config(value))
 
 
 def verify_pin(config, entered):
@@ -325,15 +361,67 @@ def public_menu(agi, config, forward_action=forward, protected=home_menu, attemp
     agi.play('goodbye')
 
 
-def booking_options(agi):
+def send_booking_confirmation(mail):
+    message = EmailMessage()
+    message['From'] = Address('Telefonischer Buchungsservice', addr_spec=mail['sender'])
+    message['To'] = Address(addr_spec=mail['recipient'])
+    message['Date'] = formatdate()
+    message['Subject'] = 'Buchungsbestätigung für Ihren Wilhelma-Besuch am 07.03.2027'
+    message.set_content(
+        'Guten Tag,\n\n'
+        'Sie haben Ihren Besuch telefonisch bestätigt.\n\n'
+        'Termin: Sonntag, 07.03.2027\n'
+        'Ort: Wilhelma – Zoologisch-Botanischer Garten Stuttgart\n'
+        'Adresse für die Anfahrt: Wilhelma 13, 70376 Stuttgart\n'
+        'Anfahrt und Parken: https://www.wilhelma.de/besuch/orientierung/anfahrt-parken\n'
+    )
+    tls = ssl.create_default_context()
+    if mail['security'] == 'force_tls':
+        client = smtplib.SMTP_SSL(mail['host'], mail['port'], timeout=5, context=tls)
+    else:
+        client = smtplib.SMTP(mail['host'], mail['port'], timeout=5)
+    with closing(client):
+        if mail['security'] == 'starttls':
+            client.starttls(context=tls)
+        if mail['username']:
+            client.login(mail['username'], mail['password'])
+        client.send_message(message)
+
+
+def confirm_booking(config, confirmation=BOOKING_CONFIRMATION):
+    mail = config.get('booking_mail')
+    if confirmation.exists():
+        return 'already-confirmed-54'
+    if not mail:
+        return 'confirmation-failed-54'
+    try:
+        with confirmation.with_suffix('.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if confirmation.exists():
+                return 'already-confirmed-54'
+            send_booking_confirmation(mail)
+            confirmation.touch(exist_ok=False)
+    except (OSError, smtplib.SMTPException):
+        print('IVR booking confirmation failed', file=sys.stderr)
+        return 'confirmation-failed-54'
+    return 'confirmed-54'
+
+
+def booking_options(agi, config, confirmation=BOOKING_CONFIRMATION):
     while True:
-        choice = agi.option('booking-54', timeout_ms=BOOKING_TIMEOUT_MS)
+        prompt = 'already-confirmed-54' if confirmation.exists() else 'booking-54'
+        choice = agi.option(prompt, timeout_ms=BOOKING_TIMEOUT_MS)
         if not choice:
             return
         if choice == '1':
             agi.play('change-54')
         elif choice == '2':
             agi.play('note-54')
+        elif choice == '3':
+            result = confirm_booking(config, confirmation)
+            if result != 'already-confirmed-54':
+                agi.play(result)
+                return
 
 
 def number54_menu(agi, config):
@@ -347,7 +435,7 @@ def number54_menu(agi, config):
         if entered is None:
             break
         if hmac.compare_digest(entered, booking):
-            booking_options(agi)
+            booking_options(agi, config)
             break
         prompt = 'retry-54'
     else:
@@ -357,7 +445,8 @@ def number54_menu(agi, config):
 
 def main():
     os.umask(0o077)
-    signal.signal(signal.SIGHUP, lambda *_: sys.exit(0))
+    # Finish recording an SMTP acceptance even when the caller hangs up during dispatch.
+    signal.signal(signal.SIGHUP, signal.SIG_IGN if sys.argv[1:] == ['number54'] else lambda *_: sys.exit(0))
     agi = AGI()
     try:
         config = json.loads(CONFIG.read_text())
