@@ -8,3 +8,5 @@
 !healthcheck.py
 !menu.py
 !booking-confirmation.html
+!email-spelling.json
+!render-prompts.py

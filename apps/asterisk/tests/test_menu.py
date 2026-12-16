@@ -10,7 +10,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlunsplit
 
 spec = importlib.util.spec_from_file_location('menu', Path(__file__).parents[1] / 'menu.py')
@@ -324,6 +324,55 @@ class MenuTests(unittest.TestCase):
         self.assertEqual(agi.commands, [('play', name) for name in
                                        ('booking-number-54', 'digit-0', 'digit-2', 'digit-0', 'digit-1', 'goodbye')])
         options.assert_called_once_with(agi, config)
+
+    def test_booking_admin_code_is_hashed_and_distinct(self):
+        config = self.config(ASTERISK_54_BOOKING_NUMBER='0123', ASTERISK_54_ADMIN_CODE='0987')
+        self.assertNotIn('"0987"', json.dumps(config))
+        with self.assertRaisesRegex(ValueError, 'ASTERISK_54_ADMIN_CODE'):
+            self.config(ASTERISK_54_BOOKING_NUMBER='0123', ASTERISK_54_ADMIN_CODE='0123')
+
+    def test_booking_admin_requires_a_valid_rate_limited_code(self):
+        config = self.config(ASTERISK_54_BOOKING_NUMBER='0123', ASTERISK_54_ADMIN_CODE='0987')
+        for entered, allowed, authenticated in (('0987', True, True), ('0987', False, False),
+                                                  ('9870', True, False)):
+            with self.subTest(entered=entered, allowed=allowed):
+                agi = FakeAGI()
+                attempt = Mock(return_value=allowed)
+                with patch.object(agi, 'read_booking_number', create=True, side_effect=[entered, None]), \
+                        patch.object(menu, 'booking_admin_menu') as admin:
+                    menu.number54_menu(agi, config, attempt)
+                attempt.assert_called_once_with(menu.BOOKING_ADMIN_RATE_LIMIT, window=3600, limit=5)
+                self.assertEqual(admin.called, authenticated)
+                self.assertEqual(agi.commands, [('play', 'goodbye')])
+
+    def test_booking_admin_can_reset_resend_and_spell_all_recipients(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(menu, 'send_booking_confirmation') as send:
+            marker = Path(tmp) / 'booking.confirmed'
+            marker.touch()
+            mail = {'recipients': ['A0@b.de', 'x+y@example.invalid']}
+            agi = FakeAGI(choices=['1', '2', '2', '3', '0'])
+            menu.booking_admin_menu(agi, {'booking_mail': mail}, marker)
+            self.assertEqual(agi.commands[:4], [('play', prompt) for prompt in (
+                'booking-admin-reset-54', 'booking-admin-mail-sent-54', 'booking-admin-mail-sent-54',
+                'booking-admin-address-54')])
+            self.assertEqual([prompt for _, prompt in agi.commands[4:12]], [
+                'booking-admin-uppercase-54', 'email-char-97', 'digit-0', 'email-char-64',
+                'email-char-98', 'email-char-46', 'email-char-100', 'email-char-101'])
+            self.assertEqual(agi.commands.count(('play', 'booking-admin-address-54')), 2)
+            self.assertEqual(send.call_count, 2)
+            self.assertTrue(marker.exists())
+
+    def test_booking_deploy_resets_once_before_restart(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('sys.stdout', io.StringIO()):
+            marker = Path(tmp) / 'booking.confirmed'
+            marker.touch()
+            menu.reset_booking_on_deploy('200-1', marker)
+            self.assertFalse(marker.exists())
+            marker.touch()
+            menu.reset_booking_on_deploy('200-1', marker)
+            self.assertTrue(marker.exists())
+            menu.reset_booking_on_deploy('200-2', marker)
+            self.assertFalse(marker.exists())
 
     def test_confirmation_ends_call_and_note_is_available_on_next_call(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(menu, 'send_booking_confirmation') as send:

@@ -101,12 +101,18 @@ match = {v['INBOUND_SBC']}
 
 def main():
     os.umask(0o077)
-    from menu import build_config
+    from menu import build_config, reset_booking_on_deploy
     try:
         config = render()
         menu_config = build_config()
+        deploy_id = setting("BOOKING_DEPLOY_ID")
     except ValueError as error:
         print(str(error), file=sys.stderr)
+        return 1
+    try:
+        reset_booking_on_deploy(deploy_id)
+    except OSError:
+        print("IVR booking reset failed during deployment", file=sys.stderr)
         return 1
     target = Path("/run/asterisk/pjsip.conf")
     target.write_text(config)

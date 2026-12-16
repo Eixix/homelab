@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bounded public phone tree and PIN-gated home automation and read-only status."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from email.errors import HeaderParseError
 from email.headerregistry import Address, Group, HeaderRegistry
 from email.message import EmailMessage
@@ -28,11 +28,17 @@ import urllib.request
 
 CONFIG = Path('/run/asterisk/menu.json')
 RATE_LIMIT = Path('/run/asterisk/menu-attempts.json')
+BOOKING_ADMIN_RATE_LIMIT = Path('/var/lib/asterisk/booking-admin-attempts.json')
+EMAIL_SPELLING = Path(__file__).with_name('email-spelling.json')
 PIN_ROUNDS = 200_000
 BOOKING_DIGITS = 4
 BOOKING_TIMEOUT_MS = 30_000
 # Keep the marker in the container's writable layer so recreating Asterisk resets it.
 BOOKING_CONFIRMATION = Path('/var/lib/asterisk/wilhelma-2027-03-07.confirmed')
+
+
+def hash_pin(pin, salt):
+    return hashlib.pbkdf2_hmac('sha256', pin.encode(), bytes.fromhex(salt), PIN_ROUNDS).hex()
 
 
 def booking_mail_config(value):
@@ -87,10 +93,14 @@ def build_config():
     if pin and not re.fullmatch(r'[0-9]{6,12}', pin):
         raise ValueError('ASTERISK_MENU_PIN must contain 6 to 12 digits')
     salt = secrets.token_hex(16)
-    pin_hash = hashlib.pbkdf2_hmac('sha256', pin.encode(), bytes.fromhex(salt), PIN_ROUNDS).hex() if pin else ''
+    pin_hash = hash_pin(pin, salt) if pin else ''
     booking_number = value('54_BOOKING_NUMBER')
     if booking_number and not re.fullmatch(rf'[0-9]{{{BOOKING_DIGITS}}}', booking_number):
         raise ValueError(f'ASTERISK_54_BOOKING_NUMBER must contain {BOOKING_DIGITS} digits')
+    admin_code = value('54_ADMIN_CODE')
+    if admin_code and (not re.fullmatch(r'[0-9]{4}', admin_code) or admin_code == booking_number):
+        raise ValueError('ASTERISK_54_ADMIN_CODE must contain four digits and differ from the booking number')
+    admin_salt = secrets.token_hex(16)
     ha_url = value('HA_URL') or 'http://127.0.0.1:8123'
     url = urllib.parse.urlsplit(ha_url)
     if (url.scheme not in ('http', 'https') or not url.hostname or url.username or url.password
@@ -102,26 +112,27 @@ def build_config():
     return dict(mode=value('MODE') or 'local', domain=domain, destinations=destinations,
                 pin_salt=salt, pin_hash=pin_hash, ha_url=ha_url.rstrip('/'),
                 ha_token=value('HA_TOKEN'), ha_entity=entity, booking_number=booking_number,
+                booking_admin_salt=admin_salt, booking_admin_hash=hash_pin(admin_code, admin_salt) if admin_code else '',
                 booking_mail=booking_mail_config(value))
 
 
 def verify_pin(config, entered):
     if not config.get('pin_hash') or not re.fullmatch(r'[0-9]{6,12}', entered):
         return False
-    candidate = hashlib.pbkdf2_hmac('sha256', entered.encode(), bytes.fromhex(config['pin_salt']), PIN_ROUNDS).hex()
+    candidate = hash_pin(entered, config['pin_salt'])
     return hmac.compare_digest(candidate, config['pin_hash'])
 
 
-def reserve_pin_attempt(path=RATE_LIMIT, now=None):
-    """Global, concurrent-call-safe limit: ten attempts per five minutes."""
+def reserve_pin_attempt(path=RATE_LIMIT, now=None, *, window=300, limit=10):
+    """Reserve one attempt in a global, concurrent-call-safe rolling window."""
     now = time.time() if now is None else now
     with path.open('a+') as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         f.seek(0)
         raw = f.read()
         attempts = json.loads(raw) if raw else []
-        attempts = [stamp for stamp in attempts if stamp > now - 300]
-        allowed = len(attempts) < 10
+        attempts = [stamp for stamp in attempts if stamp > now - window]
+        allowed = len(attempts) < limit
         if allowed:
             attempts.append(now)
         f.seek(0)
@@ -443,23 +454,83 @@ def send_booking_confirmation(mail):
         send_booking_envelope(client, message, mail['sender'], recipients)
 
 
-def confirm_booking(config, confirmation=BOOKING_CONFIRMATION):
+@contextmanager
+def booking_confirmation_lock(confirmation):
+    with confirmation.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def confirm_booking(config, confirmation=BOOKING_CONFIRMATION, *, resend=False):
     mail = config.get('booking_mail')
-    if confirmation.exists():
-        return 'already-confirmed-54'
-    if not mail:
-        return 'confirmation-failed-54'
     try:
-        with confirmation.with_suffix('.lock').open('a') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            if confirmation.exists():
+        with booking_confirmation_lock(confirmation):
+            if not resend and confirmation.exists():
                 return 'already-confirmed-54'
+            if not mail:
+                return 'confirmation-failed-54'
             send_booking_confirmation(mail)
-            confirmation.touch(exist_ok=False)
+            confirmation.touch(exist_ok=resend)
     except (OSError, smtplib.SMTPException):
         print('IVR booking confirmation failed', file=sys.stderr)
         return 'confirmation-failed-54'
     return 'confirmed-54'
+
+
+def reset_booking_confirmation(confirmation):
+    try:
+        with booking_confirmation_lock(confirmation):
+            confirmation.unlink(missing_ok=True)
+    except OSError:
+        print('IVR booking reset failed', file=sys.stderr)
+        return 'booking-admin-reset-failed-54'
+    return 'booking-admin-reset-54'
+
+
+def reset_booking_on_deploy(deploy_id, confirmation=BOOKING_CONFIRMATION):
+    if not deploy_id:
+        return
+    deployment = confirmation.with_suffix('.deployment')
+    with booking_confirmation_lock(confirmation):
+        if deployment.exists() and deployment.read_text(encoding='utf-8') == deploy_id:
+            return
+        confirmation.unlink(missing_ok=True)
+        deployment.write_text(deploy_id, encoding='utf-8')
+    print('IVR booking confirmation reset for this deployment', flush=True)
+
+
+def speak_booking_recipients(agi, recipients):
+    if not recipients:
+        agi.play('not-configured')
+        return
+    spelling = json.loads(EMAIL_SPELLING.read_text(encoding='utf-8'))
+    for recipient in recipients:
+        agi.play('booking-admin-address-54')
+        for character in recipient:
+            if character in '0123456789':
+                agi.play('digit-' + character)
+            elif character.lower() in spelling:
+                if character.isupper():
+                    agi.play('booking-admin-uppercase-54')
+                agi.play(f'email-char-{ord(character.lower())}')
+            else:
+                agi.play('booking-admin-unicode-54')
+                for digit in f'{ord(character):04x}':
+                    agi.play('digit-' + digit if digit.isdigit() else f'email-char-{ord(digit)}')
+
+
+def booking_admin_menu(agi, config, confirmation=BOOKING_CONFIRMATION):
+    for _ in range(10):
+        choice = agi.option('booking-admin-54', timeout_ms=BOOKING_TIMEOUT_MS)
+        if choice in ('', '0'):
+            return
+        if choice == '1':
+            agi.play(reset_booking_confirmation(confirmation))
+        elif choice == '2':
+            result = confirm_booking(config, confirmation, resend=True)
+            agi.play('booking-admin-mail-sent-54' if result == 'confirmed-54' else result)
+        elif choice == '3':
+            speak_booking_recipients(agi, config.get('booking_mail', {}).get('recipients', ()))
 
 
 def booking_options(agi, config, confirmation=BOOKING_CONFIRMATION):
@@ -481,7 +552,7 @@ def booking_options(agi, config, confirmation=BOOKING_CONFIRMATION):
                 return
 
 
-def number54_menu(agi, config):
+def number54_menu(agi, config, admin_attempt=reserve_pin_attempt):
     booking = config['booking_number']
     if not booking:
         agi.play('unavailable')
@@ -496,6 +567,12 @@ def number54_menu(agi, config):
             for digit in entered:
                 agi.play('digit-' + digit)
             booking_options(agi, config)
+            break
+        admin_hash = config.get('booking_admin_hash')
+        if (admin_hash and re.fullmatch(r'[0-9]{4}', entered)
+                and admin_attempt(BOOKING_ADMIN_RATE_LIMIT, window=3600, limit=5)
+                and hmac.compare_digest(hash_pin(entered, config['booking_admin_salt']), admin_hash)):
+            booking_admin_menu(agi, config)
             break
         prompt = 'retry-54'
     else:

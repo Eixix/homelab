@@ -1,0 +1,1 @@
+Buchungsverwaltung. Drücken Sie die Eins, um die Bestätigung zurückzusetzen, die Zwei, um die Bestätigung per E-Mail zu verschicken, oder die Drei, um die Empfängeradressen anzuhören. Zum Beenden drücken Sie die Null.

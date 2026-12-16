@@ -52,10 +52,10 @@ Termine.
 
 Nach Übernahme der E-Mail durch den SMTP-Server speichert Asterisk die Bestätigung
 im Container unter `/var/lib/asterisk/wilhelma-2027-03-07.confirmed`. Weitere
-Anrufe melden den bestätigten Termin. Der manuelle Deploy mit `asterisk` oder
-`all` erstellt den Container neu. Danach meldet die 54 wieder eine
-Buchungsanfrage, die mit Taste 3 bestätigt werden kann. Ein einfacher Neustart
-des Containers behält den Status bei.
+Anrufe melden den bestätigten Termin. Der GitHub-Deploy mit `asterisk` oder
+`all` setzt den Status vor der SIP-Registrierung einmal pro Deploy zurück.
+Danach meldet die 54 wieder eine Buchungsanfrage, die mit Taste 3 bestätigt
+werden kann. Ein einfacher Neustart des Containers behält den Status bei.
 
 Scheitert der Versand, hört der Anrufer eine Fehlermeldung und kann erneut
 Taste 3 drücken. Bei einem Verbindungsabbruch während der
@@ -64,6 +64,25 @@ den vereinbarten Termin, der Ticketkauf läuft über die Wilhelma.
 
 Für die Buchungsnummer gibt es bis zu drei Versuche. Eingabe und Menüauswahl
 warten jeweils bis zu 30 Sekunden. Das Gespräch ist auf fünf Minuten begrenzt.
+
+### Buchungsverwaltung
+
+Auf der 54 anstelle der Buchungsnummer den vierstelligen Admincode eingeben
+und mit der Raute abschließen. Der Code steht in `ASTERISK_54_ADMIN_CODE` in
+der ignorierten `.env` und für Produktion im GitHub-Secret `ENV_FILE`.
+Er muss sich von der Buchungsnummer unterscheiden. Ein leeres Feld deaktiviert
+das Adminmenü.
+
+- Taste 1 setzt die Bestätigung zurück und öffnet die Buchungsanfrage erneut.
+- Taste 2 verschickt die Bestätigung an alle hinterlegten Empfänger und markiert
+  den Termin nach erfolgreichem Versand als bestätigt. Ein erneuter Versand ist
+  auch bei bereits bestätigtem Termin möglich.
+- Taste 3 liest die hinterlegten Empfängeradressen einzeln vor.
+- Taste 0 beendet den Anruf.
+
+Der Admincode wird in der Laufzeitkonfiguration als gesalzener Hash gespeichert.
+Für die Prüfung gibt es bis zu drei Eingaben pro Anruf und insgesamt fünf
+Adminversuche pro Stunde. Reguläre Buchungsnummern werden separat geprüft.
 
 ### SMTP für Asterisk und Vaultwarden
 
@@ -159,6 +178,7 @@ auf den Server. `.env.example` und `.env.local.example` enthalten leere Werte.
 | `ASTERISK_SIP_PASSWORD` | SIP-Passwort |
 | `ASTERISK_54_SIP_USER` | SIP-Identität der 54; leer lassen, solange die zweite Registrierung deaktiviert ist |
 | `ASTERISK_54_BOOKING_NUMBER` | Vierstellige Buchungsnummer für das Menü der 54 |
+| `ASTERISK_54_ADMIN_CODE` | Optionaler vierstelliger Code für die Buchungsverwaltung |
 | `ASTERISK_INBOUND_SBC` | Provider-Hostname oder Quellnetz für eingehende Anrufe |
 | `ASTERISK_OUTBOUND_PROXY` | Optional Proxy-Host mit Port, ohne `sip:` und `;lr` |
 | `ASTERISK_REGISTRATION_EXPIRATION` | Sekunden, Standard 3600; Wert aus erfolgreichem baresip-Test übernehmen |
@@ -278,7 +298,8 @@ für API-Aufrufe lesbar bleiben, ebenso das SMTP-Passwort für den Versand. Dana
 Prozessumgebung entfernt. Docker speichert die ursprünglichen Umgebungsvariablen
 weiterhin: `docker inspect` und `docker compose config` ohne `--quiet` können
 Secrets anzeigen. Nicht unverändert teilen. AGI-/DTMF-/SIP-Debugging kann PINs,
-Rufnummern und Authentifizierungsdaten offenlegen und bleibt im Normalbetrieb aus.
+Rufnummern, Empfängeradressen und Authentifizierungsdaten offenlegen und bleibt
+im Normalbetrieb aus.
 
 Die Container-Capabilities sind entfernt; der Prozess läuft als Container-root.
 Docker-Logs sind auf drei Dateien zu je 10 MB begrenzt. Die interne Asterisk-

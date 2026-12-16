@@ -89,7 +89,8 @@ jobs:
           set -euo pipefail
           DEPLOY_SERVICES_B64="$(printf '%s' "$DEPLOY_SERVICES" | base64 -w 0)"
           deployment_log="$RUNNER_TEMP/homelab-deploy.log"
-          ssh "$DEPLOY_USER@$DEPLOY_HOST" "DEPLOY_SERVICES_B64=$DEPLOY_SERVICES_B64 bash -s" <<'REMOTE' | tee "$deployment_log"
+          booking_deploy_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ssh "$DEPLOY_USER@$DEPLOY_HOST" "DEPLOY_SERVICES_B64=$DEPLOY_SERVICES_B64 ASTERISK_BOOKING_DEPLOY_ID=$booking_deploy_id bash -s" <<'REMOTE' | tee "$deployment_log"
             set -e
             cd /home/github/homelab
             before_containers="$(mktemp)"
