@@ -259,10 +259,18 @@ class MenuTests(unittest.TestCase):
                          ['starttls', 'login', 'send_message', 'close'])
         client.login.assert_called_once_with('fake-login', 'fake-password')
         message = client.send_message.call_args.args[0]
+        self.assertEqual(message['From'].addresses[0].display_name, 'Telefonischer Buchungsservice der Wilhelma')
         self.assertEqual(message['To'].addresses[0].addr_spec, 'guest@example.invalid')
-        self.assertIn('Sonntag, 07.03.2027', message.get_content())
-        self.assertIn('Wilhelma – Zoologisch-Botanischer Garten Stuttgart', message.get_content())
-        self.assertIn('Wilhelma 13, 70376 Stuttgart', message.get_content())
+        self.assertEqual(message.get_content_type(), 'multipart/alternative')
+        plain, html = message.iter_parts()
+        self.assertEqual(plain.get_content_type(), 'text/plain')
+        self.assertEqual(html.get_content_type(), 'text/html')
+        for part in (plain, html):
+            self.assertIn('Telefonischer Buchungsservice der Wilhelma', part.get_content())
+            self.assertIn('Sonntag, 07.03.2027', part.get_content())
+            self.assertIn('Wilhelma – Zoologisch-Botanischer Garten Stuttgart', part.get_content())
+            self.assertIn('Wilhelma 13, 70376 Stuttgart', part.get_content())
+        self.assertIn('href="https://www.wilhelma.de/besuch/orientierung/anfahrt-parken"', html.get_content())
 
     def test_only_key_three_sends_once_and_later_calls_announce_confirmation(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(menu, 'send_booking_confirmation') as send:

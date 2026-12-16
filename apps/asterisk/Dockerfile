@@ -21,6 +21,6 @@ COPY config/ /etc/asterisk/
 COPY --from=prompts /sounds/ /var/lib/asterisk/sounds/custom/
 COPY entrypoint.py /usr/local/bin/asterisk-entrypoint.py
 COPY healthcheck.py /usr/local/bin/asterisk-healthcheck.py
-COPY menu.py /usr/local/bin/menu.py
+COPY menu.py booking-confirmation.html /usr/local/bin/
 RUN chmod 755 /usr/local/bin/menu.py
 ENTRYPOINT ["python3", "/usr/local/bin/asterisk-entrypoint.py"]

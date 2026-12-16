@@ -8,6 +8,7 @@ from email.utils import formatdate
 import fcntl
 import hashlib
 import hmac
+from html import escape
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ import signal
 import smtplib
 import socket
 import ssl
+from string import Template
 import sys
 import time
 import urllib.error
@@ -362,18 +364,37 @@ def public_menu(agi, config, forward_action=forward, protected=home_menu, attemp
 
 
 def send_booking_confirmation(mail):
+    sender_name = 'Telefonischer Buchungsservice der Wilhelma'
+    date = '07.03.2027'
+    appointment = f'Sonntag, {date}'
+    venue = 'Wilhelma – Zoologisch-Botanischer Garten Stuttgart'
+    address = 'Wilhelma 13, 70376 Stuttgart'
+    directions = 'https://www.wilhelma.de/besuch/orientierung/anfahrt-parken'
     message = EmailMessage()
-    message['From'] = Address('Telefonischer Buchungsservice', addr_spec=mail['sender'])
+    message['From'] = Address(sender_name, addr_spec=mail['sender'])
     message['To'] = Address(addr_spec=mail['recipient'])
     message['Date'] = formatdate()
-    message['Subject'] = 'Buchungsbestätigung für Ihren Wilhelma-Besuch am 07.03.2027'
+    message['Subject'] = f'Buchungsbestätigung für Ihren Wilhelma-Besuch am {date}'
     message.set_content(
+        f'{sender_name}\n\n'
         'Guten Tag,\n\n'
         'Sie haben Ihren Besuch telefonisch bestätigt.\n\n'
-        'Termin: Sonntag, 07.03.2027\n'
-        'Ort: Wilhelma – Zoologisch-Botanischer Garten Stuttgart\n'
-        'Adresse für die Anfahrt: Wilhelma 13, 70376 Stuttgart\n'
-        'Anfahrt und Parken: https://www.wilhelma.de/besuch/orientierung/anfahrt-parken\n'
+        f'Termin: {appointment}\n'
+        f'Ort: {venue}\n'
+        f'Adresse für die Anfahrt: {address}\n'
+        f'Anfahrt und Parken: {directions}\n\n'
+        'Wir wünschen Ihnen einen schönen Besuch!\n'
+    )
+    template = Path(__file__).with_name('booking-confirmation.html')
+    message.add_alternative(
+        Template(template.read_text(encoding='utf-8')).substitute(
+            sender_name=escape(sender_name),
+            appointment=escape(appointment),
+            venue=escape(venue),
+            address=escape(address),
+            directions=escape(directions),
+        ),
+        subtype='html',
     )
     tls = ssl.create_default_context()
     if mail['security'] == 'force_tls':
