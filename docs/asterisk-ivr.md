@@ -33,13 +33,19 @@ Kanäle, damit die beiden ausgehenden Gesprächsseiten Platz haben.
 ## Telefonmenü der Rufnummer mit Endung 54
 
 Das Menü fragt nach der vierstelligen Nummer der Buchungsanfrage und schließt
-die Eingabe mit der Raute ab. Danach nennt es die Anfrage für Sonntag, den
-07.03.2027, in der Wilhelma – Zoologisch-Botanischer Garten Stuttgart.
+die Eingabe mit der Raute ab. Nach erfolgreicher Prüfung liest das Menü die
+Ziffern in Eingabereihenfolge vor, einschließlich führender Nullen. Danach nennt
+es die Anfrage für Sonntag, den 07.03.2027, in der Wilhelma –
+Zoologisch-Botanischer Garten Stuttgart.
 
 - Taste 1 spielt die Ansage zum Ändern der Buchung.
 - Taste 2 spielt die hinterlegte persönliche Notiz.
 - Taste 3 bestätigt den Termin und sendet Datum, Ort und Anfahrt an die fest
-  hinterlegte E-Mail-Adresse.
+  hinterlegten E-Mail-Adressen.
+- Taste 0 beendet den Anruf.
+
+Nach Taste 3 kehrt das Gespräch ins Menü zurück. Eine erfolgreiche Bestätigung
+schaltet auf das Menü für bestätigte Termine um.
 
 Nach Übernahme der E-Mail durch den SMTP-Server speichert Asterisk die Bestätigung
 im Container unter `/var/lib/asterisk/wilhelma-2027-03-07.confirmed`. Weitere
@@ -48,8 +54,8 @@ Anrufe melden den bestätigten Termin. Der manuelle Deploy mit `asterisk` oder
 Buchungsanfrage, die mit Taste 3 bestätigt werden kann. Ein einfacher Neustart
 des Containers behält den Status bei.
 
-Scheitert der Versand, hört der Anrufer eine Fehlermeldung und kann bei einem
-neuen Anruf erneut bestätigen. Bei einem Verbindungsabbruch während der
+Scheitert der Versand, hört der Anrufer eine Fehlermeldung und kann erneut
+Taste 3 drücken. Bei einem Verbindungsabbruch während der
 SMTP-Annahme kann der Versandstatus unklar bleiben. Das Telefonmenü verwaltet
 den vereinbarten Termin, der Ticketkauf läuft über die Wilhelma.
 
@@ -65,6 +71,10 @@ API Key für `SMTP_USERNAME` und der Secret Key für `SMTP_KEY`.
 [Mailjet SMTP](https://documentation.mailjet.com/hc/en-us/articles/360043229473-How-can-I-configure-my-SMTP-parameters)
 [Domain-Verifizierung](https://dev.mailjet.com/docs/email-api/getting-started/verify-your-domain)
 
+Asterisk deaktiviert Mailjets Klick-Tracking pro Bestätigungsmail. Der
+Anfahrtslink führt direkt zur Wilhelma.
+[Mailjet-SMTP-Header](https://dev.mailjet.com/docs/smtp-relay/custom-headers)
+
 ```dotenv
 SMTP_SERVER=in-v3.mailjet.com
 SMTP_PORT=587
@@ -75,9 +85,12 @@ SMTP_FROM=noreply@betz.coffee
 ASTERISK_54_MAIL_TO=
 ```
 
-`ASTERISK_54_MAIL_TO` enthält die Empfängeradresse für die Buchungsbestätigung.
-Ohne diese Adresse bleibt der Versand für Asterisk deaktiviert. Für Port 465 mit
-direktem TLS kann `SMTP_SECURITY=force_tls` verwendet werden.
+`ASTERISK_54_MAIL_TO` nimmt eine einzelne Adresse oder eine kommagetrennte
+Liste auf, etwa `ASTERISK_54_MAIL_TO=person1@example.invalid,person2@example.invalid`.
+Bei mehreren Adressen bleiben die Empfängeradressen untereinander verborgen.
+Asterisk übergibt die Mail erst, wenn der SMTP-Server alle Adressen angenommen hat.
+Bei leerem Feld bleibt der Versand für Asterisk deaktiviert. Für Port 465 mit direktem TLS kann
+`SMTP_SECURITY=force_tls` verwendet werden.
 
 Für den lokalen Betrieb die Werte in der ignorierten `.env` eintragen. Für
 Produktion im GitHub-Repository unter **Settings → Secrets and variables →
@@ -290,9 +303,9 @@ Der Integrationstest verwendet synthetische Anrufe, Loopback-RTP, einen SIP-Mock
 für beide Weiterleitungsziele und einen lokalen HTTP-Mock. Er prüft korrekte Ziele,
 Besetzt-Behandlung, alle drei DTMF-Verfahren, die PIN-Sperre sowie jeden Zweig des
 geschützten Baums und die Rücknavigation. Für die 54 prüft er die Bestätigung
-per Raute, die erneute Eingabe, die Rückkehr zur Buchungsauswahl nach beiden
-Ansagen und die Fehlermeldung bei Taste 3 ohne SMTP-Konfiguration. Der Versand
-und die Speicherung der Bestätigung werden in separaten Unit-Tests mit
+per Raute, die erneute Eingabe, die Reihenfolge der gesprochenen Ziffern
+und die Rückkehr zur Buchungsauswahl, auch nach Taste 3 ohne SMTP-Konfiguration.
+Der Versand und die Speicherung der Bestätigung werden in separaten Unit-Tests mit
 simuliertem SMTP geprüft. HA und der Unix-Statusdienst werden simuliert. Er lädt
 keine `.env`, ruft keine Mobilnummer an und schaltet kein Gerät.
 

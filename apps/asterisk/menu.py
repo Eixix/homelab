@@ -2,8 +2,9 @@
 """Bounded public phone tree and PIN-gated home automation and read-only status."""
 from contextlib import closing
 from email.errors import HeaderParseError
-from email.headerregistry import Address
+from email.headerregistry import Address, Group, HeaderRegistry
 from email.message import EmailMessage
+from email.policy import SMTP
 from email.utils import formatdate
 import fcntl
 import hashlib
@@ -35,9 +36,15 @@ BOOKING_CONFIRMATION = Path('/var/lib/asterisk/wilhelma-2027-03-07.confirmed')
 
 
 def booking_mail_config(value):
-    recipient = value('54_MAIL_TO')
-    if not recipient:
+    mail_to = value('54_MAIL_TO').strip()
+    if not mail_to:
         return {}
+    addresses = HeaderRegistry()('To', mail_to)
+    if (addresses.defects or not addresses.addresses
+            or any(group.display_name is not None for group in addresses.groups)
+            or any(not address.domain or address.display_name for address in addresses.addresses)):
+        raise ValueError('ASTERISK_54_MAIL_TO must contain comma-separated email addresses')
+    recipients = list(dict.fromkeys(address.addr_spec for address in addresses.addresses))
     sender = value('54_MAIL_FROM')
     host = value('54_SMTP_HOST')
     port = value('54_SMTP_PORT') or '587'
@@ -52,13 +59,12 @@ def booking_mail_config(value):
         raise ValueError('ASTERISK_54_SMTP_SECURITY must be starttls or force_tls')
     if bool(username) != bool(password):
         raise ValueError('ASTERISK_54_SMTP_USERNAME and ASTERISK_54_SMTP_PASSWORD must be set together')
-    for name, address in (('FROM', sender), ('TO', recipient)):
-        try:
-            Address(addr_spec=address)
-        except (ValueError, HeaderParseError):
-            raise ValueError(f'ASTERISK_54_MAIL_{name} must be a single email address') from None
+    try:
+        Address(addr_spec=sender)
+    except (ValueError, HeaderParseError):
+        raise ValueError('ASTERISK_54_MAIL_FROM must be a single email address') from None
     return dict(host=host, port=int(port), security=security, sender=sender,
-                recipient=recipient, username=username, password=password)
+                recipients=recipients, username=username, password=password)
 
 
 def build_config():
@@ -364,6 +370,28 @@ def public_menu(agi, config, forward_action=forward, protected=home_menu, attemp
     agi.play('goodbye')
 
 
+def send_booking_envelope(client, message, sender, recipients):
+    """Submit DATA only after the server accepts every envelope recipient."""
+    client.ehlo_or_helo_if_needed()
+    options = ()
+    policy = SMTP.clone(cte_type='7bit')
+    if not all(address.isascii() for address in (sender, *recipients)):
+        if not client.has_extn('smtputf8'):
+            raise smtplib.SMTPNotSupportedError('SMTPUTF8 is required for the booking addresses')
+        options = ('SMTPUTF8', 'BODY=8BITMIME')
+        policy = policy.clone(utf8=True)
+    code, response = client.mail(sender, options)
+    if code != 250:
+        raise smtplib.SMTPSenderRefused(code, response, sender)
+    for recipient in recipients:
+        code, response = client.rcpt(recipient)
+        if code not in (250, 251):
+            raise smtplib.SMTPRecipientsRefused({recipient: (code, response)})
+    code, response = client.data(message.as_bytes(policy=policy))
+    if code != 250:
+        raise smtplib.SMTPDataError(code, response)
+
+
 def send_booking_confirmation(mail):
     sender_name = 'Telefonischer Buchungsservice der Wilhelma'
     date = '07.03.2027'
@@ -373,9 +401,14 @@ def send_booking_confirmation(mail):
     directions = 'https://www.wilhelma.de/besuch/orientierung/anfahrt-parken'
     message = EmailMessage()
     message['From'] = Address(sender_name, addr_spec=mail['sender'])
-    message['To'] = Address(addr_spec=mail['recipient'])
+    recipients = mail['recipients']
+    if len(recipients) == 1:
+        message['To'] = Address(addr_spec=recipients[0])
+    else:
+        message['To'] = Group('undisclosed-recipients')
     message['Date'] = formatdate()
     message['Subject'] = f'Buchungsbestätigung für Ihren Wilhelma-Besuch am {date}'
+    message['X-Mailjet-TrackClick'] = '0'
     message.set_content(
         f'{sender_name}\n\n'
         'Guten Tag,\n\n'
@@ -407,7 +440,7 @@ def send_booking_confirmation(mail):
             client.starttls(context=tls)
         if mail['username']:
             client.login(mail['username'], mail['password'])
-        client.send_message(message)
+        send_booking_envelope(client, message, mail['sender'], recipients)
 
 
 def confirm_booking(config, confirmation=BOOKING_CONFIRMATION):
@@ -433,7 +466,7 @@ def booking_options(agi, config, confirmation=BOOKING_CONFIRMATION):
     while True:
         prompt = 'already-confirmed-54' if confirmation.exists() else 'booking-54'
         choice = agi.option(prompt, timeout_ms=BOOKING_TIMEOUT_MS)
-        if not choice:
+        if choice in ('', '0'):
             return
         if choice == '1':
             agi.play('change-54')
@@ -443,7 +476,6 @@ def booking_options(agi, config, confirmation=BOOKING_CONFIRMATION):
             result = confirm_booking(config, confirmation)
             if result != 'already-confirmed-54':
                 agi.play(result)
-                return
 
 
 def number54_menu(agi, config):
@@ -457,6 +489,9 @@ def number54_menu(agi, config):
         if entered is None:
             break
         if hmac.compare_digest(entered, booking):
+            agi.play('booking-number-54')
+            for digit in entered:
+                agi.play('digit-' + digit)
             booking_options(agi, config)
             break
         prompt = 'retry-54'

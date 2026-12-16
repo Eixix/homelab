@@ -1,3 +1,5 @@
+from email.parser import BytesParser
+from email.policy import default
 import importlib.util
 import io
 import json
@@ -252,15 +254,18 @@ class MenuTests(unittest.TestCase):
                              ASTERISK_54_SMTP_USERNAME='fake-login',
                              ASTERISK_54_SMTP_PASSWORD='fake-password')
         with patch.object(menu.smtplib, 'SMTP') as smtp:
+            client = smtp.return_value
+            client.mail.return_value = client.rcpt.return_value = client.data.return_value = (250, b'OK')
             menu.send_booking_confirmation(config['booking_mail'])
         smtp.assert_called_once_with('smtp.example.invalid', 587, timeout=5)
-        client = smtp.return_value
         self.assertEqual([call[0] for call in client.method_calls],
-                         ['starttls', 'login', 'send_message', 'close'])
+                         ['starttls', 'login', 'ehlo_or_helo_if_needed', 'mail', 'rcpt', 'data', 'close'])
         client.login.assert_called_once_with('fake-login', 'fake-password')
-        message = client.send_message.call_args.args[0]
+        client.rcpt.assert_called_once_with('guest@example.invalid')
+        message = BytesParser(policy=default).parsebytes(client.data.call_args.args[0])
         self.assertEqual(message['From'].addresses[0].display_name, 'Telefonischer Buchungsservice der Wilhelma')
         self.assertEqual(message['To'].addresses[0].addr_spec, 'guest@example.invalid')
+        self.assertEqual(message['X-Mailjet-TrackClick'], '0')
         self.assertEqual(message.get_content_type(), 'multipart/alternative')
         plain, html = message.iter_parts()
         self.assertEqual(plain.get_content_type(), 'text/plain')
@@ -270,7 +275,55 @@ class MenuTests(unittest.TestCase):
             self.assertIn('Sonntag, 07.03.2027', part.get_content())
             self.assertIn('Wilhelma – Zoologisch-Botanischer Garten Stuttgart', part.get_content())
             self.assertIn('Wilhelma 13, 70376 Stuttgart', part.get_content())
-        self.assertIn('href="https://www.wilhelma.de/besuch/orientierung/anfahrt-parken"', html.get_content())
+        self.assertIn('href="https://www.wilhelma.de/besuch/orientierung/anfahrt-parken" rel="notrack"',
+                      html.get_content())
+
+    def test_booking_mail_list_deduplicates_and_hides_addresses(self):
+        config = self.config(ASTERISK_54_MAIL_FROM='booking@example.invalid',
+                             ASTERISK_54_MAIL_TO='first@example.invalid, "last,first"@example.invalid, first@example.invalid',
+                             ASTERISK_54_SMTP_HOST='smtp.example.invalid')
+        with patch.object(menu.smtplib, 'SMTP') as smtp:
+            client = smtp.return_value
+            client.mail.return_value = client.rcpt.return_value = client.data.return_value = (250, b'OK')
+            menu.send_booking_confirmation(config['booking_mail'])
+        self.assertEqual([call.args[0] for call in client.rcpt.call_args_list],
+                         ['first@example.invalid', '"last,first"@example.invalid'])
+        payload = client.data.call_args.args[0]
+        self.assertNotIn(b'first@example.invalid', payload)
+        self.assertNotIn(b'"last,first"@example.invalid', payload)
+        message = BytesParser(policy=default).parsebytes(payload)
+        self.assertEqual(message['To'].addresses, ())
+
+    def test_booking_mail_rejects_an_invalid_address_in_a_list(self):
+        with self.assertRaisesRegex(ValueError, 'ASTERISK_54_MAIL_TO'):
+            self.config(ASTERISK_54_MAIL_TO='first@example.invalid, missing-domain',
+                        ASTERISK_54_SMTP_HOST='smtp.example.invalid')
+
+    def test_refused_booking_recipient_prevents_submission_and_confirmation(self):
+        config = self.config(ASTERISK_54_MAIL_FROM='booking@example.invalid',
+                             ASTERISK_54_MAIL_TO='first@example.invalid, second@example.invalid',
+                             ASTERISK_54_SMTP_HOST='smtp.example.invalid')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(menu.smtplib, 'SMTP') as smtp:
+            marker = Path(tmp) / 'booking.confirmed'
+            client = smtp.return_value
+            client.mail.return_value = (250, b'OK')
+            client.rcpt.side_effect = [(250, b'OK'), (550, b'Refused')]
+            with patch('sys.stderr', io.StringIO()):
+                self.assertEqual(menu.confirm_booking(config, marker), 'confirmation-failed-54')
+            client.data.assert_not_called()
+            client.close.assert_called_once()
+            self.assertFalse(marker.exists())
+
+    def test_booking_number_is_spoken_only_after_match_in_original_order(self):
+        agi = FakeAGI()
+        config = {'booking_number': '0201'}
+        with patch.object(agi, 'read_booking_number', create=True, side_effect=['1020', '0201']) as read, \
+                patch.object(menu, 'booking_options') as options:
+            menu.number54_menu(agi, config)
+        self.assertEqual([call.args[0] for call in read.call_args_list], ['greeting-54', 'retry-54'])
+        self.assertEqual(agi.commands, [('play', name) for name in
+                                       ('booking-number-54', 'digit-0', 'digit-2', 'digit-0', 'digit-1', 'goodbye')])
+        options.assert_called_once_with(agi, config)
 
     def test_only_key_three_sends_once_and_later_calls_announce_confirmation(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(menu, 'send_booking_confirmation') as send:
@@ -281,9 +334,10 @@ class MenuTests(unittest.TestCase):
             send.assert_not_called()
             self.assertFalse(marker.exists())
 
-            agi = FakeAGI(choices=['3'])
+            agi = FakeAGI(choices=['3', '2', '0'])
             menu.booking_options(agi, config, marker)
-            self.assertEqual(agi.commands, [('play', 'confirmed-54')])
+            self.assertEqual(agi.commands, [('play', 'confirmed-54'), ('play', 'note-54')])
+            self.assertEqual(agi.prompts, ['booking-54', 'already-confirmed-54', 'already-confirmed-54'])
             self.assertTrue(marker.exists())
 
             agi = FakeAGI(choices=['3', ''])
@@ -291,13 +345,15 @@ class MenuTests(unittest.TestCase):
             self.assertEqual(agi.prompts, ['already-confirmed-54'] * 2)
             send.assert_called_once_with(config['booking_mail'])
 
-    def test_smtp_failure_allows_a_later_attempt(self):
+    def test_smtp_failure_allows_retry_in_the_same_call(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(
             menu, 'send_booking_confirmation', side_effect=[OSError('synthetic error'), None]
         ):
             marker = Path(tmp) / 'booking.confirmed'
             config = {'booking_mail': {'sender': 'booking@example.invalid'}}
+            agi = FakeAGI(choices=['3', '3', '0'])
             with patch('sys.stderr', io.StringIO()):
-                self.assertEqual(menu.confirm_booking(config, marker), 'confirmation-failed-54')
-            self.assertFalse(marker.exists())
-            self.assertEqual(menu.confirm_booking(config, marker), 'confirmed-54')
+                menu.booking_options(agi, config, marker)
+            self.assertEqual(agi.commands, [('play', 'confirmation-failed-54'), ('play', 'confirmed-54')])
+            self.assertEqual(agi.prompts, ['booking-54', 'booking-54', 'already-confirmed-54'])
+            self.assertTrue(marker.exists())

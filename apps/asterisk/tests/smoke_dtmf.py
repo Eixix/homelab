@@ -239,12 +239,16 @@ def main():
             health = subprocess.run(['python3', '/usr/local/bin/asterisk-healthcheck.py'])
             assert health.returncode == 0, 'IVR healthcheck failed'
 
+            log_offset = len(LOG.read_text())
             call('rfc4733', steps=[
                 ('0123', 'greeting-54'), ('1234#', 'retry-54'),
                 ('0123#', 'retry-54'), ('1', 'booking-54'),
                 ('', 'change-54'), ('2', 'booking-54'), ('', 'note-54'),
-                ('3', 'booking-54')],
-                 expected='custom/confirmation-failed-54', contact='ivr-54')
+                ('3', 'booking-54'), ('', 'confirmation-failed-54'),
+                ('2', 'booking-54'), ('', 'note-54'), ('0', 'booking-54')],
+                 expected='custom/goodbye', contact='ivr-54')
+            spoken = re.findall(r"Playing 'custom/digit-([0-9])\.", LOG.read_text()[log_offset:])
+            assert spoken == list('0123'), f'Wrong spoken booking digits: {spoken}'
             for method in ('rfc4733', 'info', 'inband'):
                 call(method)
             call('rfc4733', delay=8)
