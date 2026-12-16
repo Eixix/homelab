@@ -30,7 +30,8 @@ RATE_LIMIT = Path('/run/asterisk/menu-attempts.json')
 PIN_ROUNDS = 200_000
 BOOKING_DIGITS = 4
 BOOKING_TIMEOUT_MS = 30_000
-BOOKING_CONFIRMATION = Path('/var/lib/asterisk/db/wilhelma-2027-03-07.confirmed')
+# Keep the marker in the container's writable layer so recreating Asterisk resets it.
+BOOKING_CONFIRMATION = Path('/var/lib/asterisk/wilhelma-2027-03-07.confirmed')
 
 
 def booking_mail_config(value):

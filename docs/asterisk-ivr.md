@@ -42,11 +42,16 @@ die Eingabe mit der Raute ab. Danach nennt es die Anfrage für Sonntag, den
   hinterlegte E-Mail-Adresse.
 
 Nach Übernahme der E-Mail durch den SMTP-Server speichert Asterisk die Bestätigung
-in `data/asterisk/db/wilhelma-2027-03-07.confirmed`. Weitere Anrufe melden den
-bestätigten Termin. Scheitert der Versand, hört der Anrufer eine Fehlermeldung
-und kann bei einem neuen Anruf erneut bestätigen. Bei einem Verbindungsabbruch
-während der SMTP-Annahme kann der Versandstatus unklar bleiben. Das Telefonmenü
-verwaltet den vereinbarten Termin, der Ticketkauf läuft über die Wilhelma.
+im Container unter `/var/lib/asterisk/wilhelma-2027-03-07.confirmed`. Weitere
+Anrufe melden den bestätigten Termin. Der manuelle Deploy mit `asterisk` oder
+`all` erstellt den Container neu. Danach meldet die 54 wieder eine
+Buchungsanfrage, die mit Taste 3 bestätigt werden kann. Ein einfacher Neustart
+des Containers behält den Status bei.
+
+Scheitert der Versand, hört der Anrufer eine Fehlermeldung und kann bei einem
+neuen Anruf erneut bestätigen. Bei einem Verbindungsabbruch während der
+SMTP-Annahme kann der Versandstatus unklar bleiben. Das Telefonmenü verwaltet
+den vereinbarten Termin, der Ticketkauf läuft über die Wilhelma.
 
 Für die Buchungsnummer gibt es bis zu drei Versuche. Eingabe und Menüauswahl
 warten jeweils bis zu 30 Sekunden. Das Gespräch ist auf fünf Minuten begrenzt.
@@ -235,7 +240,7 @@ Quelle für Anschlusswerte; keine universellen Vodafone-Zugangswerte annehmen.
 
 ```bash
 docker compose --env-file .env --profile external config --quiet
-docker compose --env-file .env up -d --build asterisk asterisk-status
+docker compose --env-file .env up -d --build --force-recreate asterisk asterisk-status
 docker compose --env-file .env ps asterisk asterisk-status
 docker compose --env-file .env exec asterisk python3 /usr/local/bin/asterisk-healthcheck.py
 docker compose --env-file .env logs --tail 50 asterisk
@@ -261,7 +266,7 @@ Rufnummern und Authentifizierungsdaten offenlegen und bleibt im Normalbetrieb au
 
 Die Container-Capabilities sind entfernt; der Prozess läuft als Container-root.
 Docker-Logs sind auf drei Dateien zu je 10 MB begrenzt. Die interne Asterisk-
-Datenbank und die Bestätigung der 54 liegen unter `data/asterisk/db`.
+Datenbank liegt unter `data/asterisk/db`.
 `.env` und `data/` liegen im Umfang des Repo-Backups.
 Für eine konsistente manuelle SQLite-Kopie den Service vorher stoppen. Bei
 künftigem fachlichem Datenbankeinsatz einen SQLite-Backup-Schritt ergänzen.
