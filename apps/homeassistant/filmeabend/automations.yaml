@@ -1,14 +1,16 @@
 - id: wohnzimmer_filmeabend
-  alias: 'Wohnzimmer: Filmeabend ueber KNX'
-  description: 'Filmeabend: Bewegungsmelder sperren, Hauptlicht und Flurverlaengerung aus, Ambient in bisheriger Zufallsfarbe
-    auf 10 Prozent. Danach vorherige Licht-/Sperrzustaende wiederherstellen und Circadian wieder zulassen.'
+  alias: 'Wohnzimmer: Film- und Kaminabend ueber KNX'
+  description: Gemeinsamer persistenter Licht-/Sperrzustand fuer Film- und Kaminabend. Modi loesen einander ab; Kamin orange,
+    Film bisherige Zufallsfarbe; beide 10 Prozent. Erst nach Ende beider Modi wiederherstellen.
   triggers:
   - trigger: state
     entity_id: switch.wohnzimmer_filmeabend
     to: 'on'
+    id: film_on
   - trigger: state
     entity_id: switch.wohnzimmer_filmeabend
     to: 'off'
+    id: film_off
   - trigger: homeassistant
     event: start
   - trigger: state
@@ -25,17 +27,45 @@
     - switch.wohnzimmer_bewegungsmelder_decke_wohnzimmer
     - light.deckenlicht_flurverlangerung
     from: unknown
+  - trigger: state
+    entity_id: switch.wohnzimmer_kaminabend
+    to: 'on'
+    id: kamin_on
+  - trigger: state
+    entity_id: switch.wohnzimmer_kaminabend
+    to: 'off'
+    id: kamin_off
   actions:
   - variables:
       snapshot: '{{ states(''input_text.wohnzimmer_filmeabend_lichtzustand'') | from_json({}) }}'
       ambient_color: '{% if snapshot.get(''valid'',false) %} {{ snapshot.a.c if snapshot.a.s == ''on'' else [] }} {% else
         %} {{ (state_attr(''light.licht_wohnzimmer_ambient'',''rgbw_color'') or []) if is_state(''light.licht_wohnzimmer_ambient'',''on'')
         else [] }} {% endif %}'
+  - if:
+    - condition: state
+      entity_id: switch.wohnzimmer_filmeabend
+      state: 'on'
+    - condition: state
+      entity_id: switch.wohnzimmer_kaminabend
+      state: 'on'
+    then:
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ trigger is defined and trigger is not none and trigger.id == ''film_on'' }}'
+        sequence:
+        - action: switch.turn_off
+          target:
+            entity_id: switch.wohnzimmer_kaminabend
+      default:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.wohnzimmer_filmeabend
   - choose:
     - conditions:
-      - condition: state
-        entity_id: switch.wohnzimmer_filmeabend
-        state: 'on'
+      - condition: template
+        value_template: '{{ (is_state(''switch.wohnzimmer_filmeabend'',''on'') or is_state(''switch.wohnzimmer_kaminabend'',''on''))
+          }}'
       sequence:
       - condition: template
         value_template: '{{ snapshot.get(''valid'',false) or (states(''light.licht_wohnzimmer'') in [''on'',''off''] and states(''light.licht_wohnzimmer_ambient'')
@@ -85,28 +115,45 @@
           - light.deckenlicht_flurverlangerung
       - choose:
         - conditions:
-          - condition: template
-            value_template: '{{ ambient_color | count == 4 }}'
+          - condition: state
+            entity_id: switch.wohnzimmer_kaminabend
+            state: 'on'
           sequence:
           - action: light.turn_on
             target:
               entity_id: light.licht_wohnzimmer_ambient
             data:
               brightness_pct: 10
-              rgbw_color: '{{ ambient_color }}'
+              rgbw_color:
+              - 255
+              - 85
+              - 0
+              - 0
         default:
-        - action: light.turn_on
-          target:
-            entity_id: light.licht_wohnzimmer_ambient
-          data:
-            brightness_pct: 10
-            hs_color:
-            - '{{ states(''input_number.ambient_evening_hue'') | int(30) }}'
-            - 100
+        - choose:
+          - conditions:
+            - condition: template
+              value_template: '{{ ambient_color | count == 4 }}'
+            sequence:
+            - action: light.turn_on
+              target:
+                entity_id: light.licht_wohnzimmer_ambient
+              data:
+                brightness_pct: 10
+                rgbw_color: '{{ ambient_color }}'
+          default:
+          - action: light.turn_on
+            target:
+              entity_id: light.licht_wohnzimmer_ambient
+            data:
+              brightness_pct: 10
+              hs_color:
+              - '{{ states(''input_number.ambient_evening_hue'') | int(30) }}'
+              - 100
     - conditions:
-      - condition: state
-        entity_id: switch.wohnzimmer_filmeabend
-        state: 'off'
+      - condition: template
+        value_template: '{{ not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or is_state(''switch.wohnzimmer_kaminabend'',''on''))
+          and (is_state(''switch.wohnzimmer_filmeabend'',''off'') or is_state(''switch.wohnzimmer_kaminabend'',''off'')) }}'
       - condition: template
         value_template: '{{ snapshot.get(''valid'',false) }}'
       sequence:
@@ -275,8 +322,8 @@
       sequence:
       - condition: template
         value_template: '{{ repeat.item not in [''light.licht_wohnzimmer'', ''light.licht_wohnzimmer_ambient'', ''light.deckenlicht_flurverlangerung'']
-          or not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
-          | from_json({})).get(''valid'',false)) }}'
+          or not ((is_state(''switch.wohnzimmer_filmeabend'',''on'') or is_state(''switch.wohnzimmer_kaminabend'',''on''))
+          or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'') | from_json({})).get(''valid'',false)) }}'
       - condition: template
         value_template: "{{\n  'color_temp' in\n  (state_attr(repeat.item, 'supported_color_modes') or [])\n}}\n"
       - variables:
@@ -337,7 +384,7 @@
       \n{% elif h < 19 %}\n  {{ (70 - ((h - 17) / 2) * 40) | round(0) }}\n\n{% elif h < 21 %}\n  {{ (30 - ((h - 19) / 2) *\
       \ 29) | round(0) }}\n\n{% else %}\n  1\n{% endif %}\n"
     lights_on: '{% set excluded = [''light.licht_wohnzimmer'', ''light.licht_wohnzimmer_ambient'', ''light.deckenlicht_flurverlangerung'']
-      if (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
+      if ((is_state(''switch.wohnzimmer_filmeabend'',''on'') or is_state(''switch.wohnzimmer_kaminabend'',''on'')) or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
       | from_json({})).get(''valid'',false)) else [] %} {{ expand(circadian_lights) | selectattr(''state'',''eq'',''on'')
       | rejectattr(''entity_id'',''in'',excluded) | map(attribute=''entity_id'') | list }}'
 - id: '1772084398416'
@@ -354,8 +401,8 @@
     id: scene
   conditions:
   - condition: template
-    value_template: '{{ not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
-      | from_json({})).get(''valid'',false)) }}'
+    value_template: '{{ not ((is_state(''switch.wohnzimmer_filmeabend'',''on'') or is_state(''switch.wohnzimmer_kaminabend'',''on''))
+      or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'') | from_json({})).get(''valid'',false)) }}'
   - condition: template
     value_template: '{{ trigger.id == ''light_on'' or (trigger.id == ''scene'' and trigger.telegramtype == ''GroupValueWrite''
       and trigger.direction == ''Incoming'' and trigger.value is mapping and trigger.value.get(''scene_number'') == 1 and
@@ -364,8 +411,8 @@
   - delay:
       seconds: 4
   - condition: template
-    value_template: '{{ not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
-      | from_json({})).get(''valid'',false)) }}'
+    value_template: '{{ not ((is_state(''switch.wohnzimmer_filmeabend'',''on'') or is_state(''switch.wohnzimmer_kaminabend'',''on''))
+      or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'') | from_json({})).get(''valid'',false)) }}'
   - condition: state
     entity_id: light.licht_wohnzimmer_ambient
     state: 'on'
@@ -416,8 +463,8 @@
       state: 'on'
     then:
     - condition: template
-      value_template: '{{ not (is_state(''switch.wohnzimmer_filmeabend'',''on'') or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'')
-        | from_json({})).get(''valid'',false)) }}'
+      value_template: '{{ not ((is_state(''switch.wohnzimmer_filmeabend'',''on'') or is_state(''switch.wohnzimmer_kaminabend'',''on''))
+        or (states(''input_text.wohnzimmer_filmeabend_lichtzustand'') | from_json({})).get(''valid'',false)) }}'
     - action: light.turn_on
       target:
         entity_id: light.licht_wohnzimmer_ambient
@@ -427,3 +474,19 @@
         - 100
         brightness: 255
   mode: single
+- id: kaminabend_smarttube_tv
+  alias: 'Kaminabend: Fernseher und SmartTube'
+  description: Start und Ende des Kaminvideos folgen dem KNX-Kaminschalter; Lichtsteuerung bleibt davon unabhaengig.
+  mode: queued
+  max: 5
+  triggers:
+  - trigger: state
+    entity_id: switch.wohnzimmer_kaminabend
+    to: 'on'
+  - trigger: state
+    entity_id: switch.wohnzimmer_kaminabend
+    to: 'off'
+  actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.kaminabend_smarttube

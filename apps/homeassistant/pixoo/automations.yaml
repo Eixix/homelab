@@ -14,6 +14,7 @@
     - person.annika
     - sun.sun
     - switch.wohnzimmer_filmeabend
+    - switch.wohnzimmer_kaminabend
   - trigger: time_pattern
     minutes: /5
   actions:
@@ -22,7 +23,10 @@
       entity_id: script.pixoo_display_controller
     data:
       variables:
-        operation: power
+        operation: '{{ ''rotate'' if trigger is defined and trigger is not none and trigger.platform == ''state'' and trigger.entity_id
+          == ''switch.wohnzimmer_kaminabend'' else ''power'' }}'
+        show_fire: '{{ trigger is defined and trigger is not none and trigger.platform == ''state'' and trigger.entity_id
+          == ''switch.wohnzimmer_kaminabend'' and trigger.to_state.state == ''on'' }}'
   mode: restart
 - id: pixoo_forward_notifications
   alias: 'Pixoo: Benachrichtigungen spiegeln'

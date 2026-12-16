@@ -1,0 +1,59 @@
+kaminabend_smarttube:
+  alias: 'Kaminabend: SmartTube Kaminfeuer'
+  description: Startet das konfigurierbare Kaminvideo in SmartTube per HASS-ADB. Beim Beenden wird nur die selbst gestartete
+    SmartTube-App beendet, der Fernseher bleibt an.
+  mode: queued
+  max: 5
+  sequence:
+  - choose:
+    - conditions:
+      - condition: state
+        entity_id: switch.wohnzimmer_kaminabend
+        state: 'on'
+      sequence:
+      - condition: template
+        value_template: '{{ states(''input_text.kaminabend_video_id'') | regex_match(''^[A-Za-z0-9_-]{11}$'') }}'
+      - action: androidtv.adb_command
+        target:
+          entity_id: media_player.wohnzimmer_sharptv
+        data:
+          command: input keyevent 224
+      - delay:
+          seconds: 3
+      - condition: state
+        entity_id: switch.wohnzimmer_kaminabend
+        state: 'on'
+      - action: androidtv.adb_command
+        target:
+          entity_id: media_player.wohnzimmer_sharptv
+        data:
+          command: am start -a android.intent.action.VIEW -d 'vnd.youtube://{{ states('input_text.kaminabend_video_id') }}'
+            -n app.smarttube.fdroid/com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity
+        response_variable: adb_launch
+      - condition: template
+        value_template: '{{ adb_launch is mapping and ''Starting:'' in (adb_launch | to_json) and not (adb_launch | to_json
+          | regex_search(''(?i)error:|unable to resolve|exception'')) }}'
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.kaminabend_smarttube_gestartet
+    - conditions:
+      - condition: state
+        entity_id: switch.wohnzimmer_kaminabend
+        state: 'off'
+      - condition: state
+        entity_id: input_boolean.kaminabend_smarttube_gestartet
+        state: 'on'
+      sequence:
+      - if:
+        - condition: template
+          value_template: '{{ states(''media_player.wohnzimmer_sharptv'') not in [''unknown'',''unavailable''] }}'
+        then:
+        - action: androidtv.adb_command
+          target:
+            entity_id: media_player.wohnzimmer_sharptv
+          data:
+            command: am force-stop app.smarttube.fdroid
+          continue_on_error: true
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.kaminabend_smarttube_gestartet

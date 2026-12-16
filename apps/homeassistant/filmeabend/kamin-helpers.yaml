@@ -1,0 +1,19 @@
+# Reference for HASS helper creation; not a configuration.yaml include.
+input_text.kaminabend_video_id:
+  name: Kaminabend Video ID
+  min: 0
+  max: 11
+  mode: text
+  icon: mdi:youtube
+  # Set the value once after creation; omit initial so user changes survive restarts.
+  value_after_creation: GEbQVdX-YZM
+input_boolean.kaminabend_smarttube_gestartet:
+  name: Kaminabend SmartTube gestartet
+  icon: mdi:fire
+input_text.pixoo_kaminfeuer_url:
+  name: Pixoo Kaminfeuer URL
+  min: 0
+  max: 255
+  mode: text
+  icon: mdi:fire
+  # Set after uploading pixoo/assets/fireplace.gif through /api/image/upload.

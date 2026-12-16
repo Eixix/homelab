@@ -16,6 +16,8 @@ Modulares Docker-Compose-Setup mit Traefik als zentralem Reverse Proxy, getrennt
 | `backups/` | Lokale Backupartefakte, nicht in Git. |
 | `docs/` | Betriebsanleitungen und technische Details. |
 
+Die [Containerübersicht](docs/containers/) beschreibt jeden Container des Compose-Stacks und verweist auf die zugehörigen Anleitungen.
+
 ## Traefik und Netzwerke
 
 Traefik läuft als Compose-Service `reverse-proxy` mit dem Containernamen `traefik` und nimmt HTTP/HTTPS auf Port 80/443 entgegen. HTTP wird auf HTTPS umgeleitet. Docker-Labels legen Host-Regeln, Zielports, TLS und Middlewares fest; Services werden nur mit `traefik.enable=true` veröffentlicht.
@@ -86,7 +88,8 @@ The production backup setup and restore outline are documented in [`docs/backup.
 2. Datei in `compose.yaml` unter `include` eintragen.
 3. Benötigte Variablen in `.env.example`, `.env.local.example` und der lokalen `.env` ergänzen.
 4. Netzwerk, Traefik-Router, TLS und Zugriffsschutz festlegen; Daten unter `data/<service>/` ablegen.
-5. Konfiguration prüfen:
+5. Den Container unter `docs/containers/` kurz beschreiben.
+6. Konfiguration prüfen:
 
 ```bash
 docker compose --env-file .env --profile external config --quiet

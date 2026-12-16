@@ -4,6 +4,11 @@ import styles from './index.module.css';
 
 const links = [
   {
+    title: 'Container',
+    href: '/docs/containers',
+    description: 'Aufgabe und weiterführende Anleitungen für jeden Container im Compose-Stack.',
+  },
+  {
     title: 'Backups',
     href: '/docs/backup',
     description: 'Encrypted homelab backups, scheduling, storage-array sync, and restore outline.',

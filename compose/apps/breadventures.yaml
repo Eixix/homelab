@@ -1,0 +1,20 @@
+services:
+  breadventures:
+    container_name: breadventures
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - ../../apps/breadventures:/usr/share/nginx/html:ro
+      - ../../data/breadventures:/usr/share/nginx/html/private:ro
+    networks:
+      - internal_network
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=internal_network
+      - traefik.http.routers.breadventures.rule=Host(`${BREADVENTURES_HOST:-bread.${DOMAIN_INTERNAL}}`)
+      - traefik.http.routers.breadventures.entrypoints=websecure
+      - traefik.http.routers.breadventures.tls=true
+      - traefik.http.routers.breadventures.tls.certresolver=internalresolver
+      - traefik.http.routers.breadventures.middlewares=internal-app@file
+      - traefik.http.routers.breadventures.priority=100
+      - traefik.http.services.breadventures.loadbalancer.server.port=80

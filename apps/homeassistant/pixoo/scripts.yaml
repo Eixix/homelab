@@ -52,6 +52,11 @@ pixoo_display_controller:
           min: -1
           max: 9
           mode: box
+    show_fire:
+      name: Kaminfeuer sofort anzeigen
+      default: false
+      selector:
+        boolean: {}
   sequence:
   - variables:
       operation: '{{ operation | default(''rotate'', true) }}'
@@ -679,10 +684,12 @@ pixoo_display_controller:
           - 28
           - 27
           - 64
-      - page_type: clock
+      - page_type: '{{ ''gif'' if is_state(''switch.wohnzimmer_kaminabend'',''on'') and states(''input_text.pixoo_kaminfeuer_url'').startswith(''http://'')
+          else ''clock'' }}'
         id: 57
         duration: 35
         enabled: true
+        gif_url: '{{ states(''input_text.pixoo_kaminfeuer_url'') }}'
       - page_type: progress_bar
         duration: 30
         header: HAUSAKKU
@@ -1034,9 +1041,12 @@ pixoo_display_controller:
         enabled: '{{ state_attr(''calendar.abfuhrkalender'',''start_time'') is not none and 0 <= as_timestamp(state_attr(''calendar.abfuhrkalender'',''start_time''),0)-as_timestamp(now())
           < 86400 }}'
       eligible_pages: '{{ display_pages | selectattr(''enabled'',''equalto'',true) | list }}'
-      selected_page: '{{ eligible_pages[(page_index | int) if 0 <= page_index | default(-1) | int < eligible_pages | count
-        else ((as_timestamp(now()) / 30) | int) % (eligible_pages | count)] if eligible_pages | count > 0 else {} }}'
-      target_brightness: '{{ 10 if is_state(''switch.wohnzimmer_filmeabend'',''on'') else 100 }}'
+      selected_page: '{{ (eligible_pages | selectattr(''id'',''defined'') | selectattr(''id'',''equalto'',57) | list | first)
+        if show_fire | default(false) and is_state(''switch.wohnzimmer_kaminabend'',''on'') else (eligible_pages[(page_index
+        | int) if 0 <= page_index | default(-1) | int < eligible_pages | count else ((as_timestamp(now()) / 30) | int) % (eligible_pages
+        | count)] if eligible_pages | count > 0 else {}) }}'
+      target_brightness: '{{ 10 if (is_state(''switch.wohnzimmer_filmeabend'',''on'') or is_state(''switch.wohnzimmer_kaminabend'',''on''))
+        else 100 }}'
   - choose:
     - conditions:
       - condition: template

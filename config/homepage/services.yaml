@@ -13,6 +13,9 @@
         href: "{{HOMEPAGE_VAR_HOMEPAGE_URL}}"
         description: Homelab dashboard
         icon: homepage.png
+    - Breadventures:
+        href: "{{HOMEPAGE_VAR_BREADVENTURES_URL}}"
+        description: Backprojekt und Einkauf
     - Docs:
         href: "{{HOMEPAGE_VAR_DOCS_URL}}"
         description: Runbooks and decisions

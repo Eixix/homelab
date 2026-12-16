@@ -609,10 +609,12 @@
     - 28
     - 27
     - 64
-- page_type: clock
+- page_type: '{{ ''gif'' if is_state(''switch.wohnzimmer_kaminabend'',''on'') and states(''input_text.pixoo_kaminfeuer_url'').startswith(''http://'')
+    else ''clock'' }}'
   id: 57
   duration: 35
   enabled: true
+  gif_url: '{{ states(''input_text.pixoo_kaminfeuer_url'') }}'
 - page_type: progress_bar
   duration: 30
   header: HAUSAKKU
