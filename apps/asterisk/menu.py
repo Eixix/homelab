@@ -464,18 +464,21 @@ def confirm_booking(config, confirmation=BOOKING_CONFIRMATION):
 
 def booking_options(agi, config, confirmation=BOOKING_CONFIRMATION):
     while True:
-        prompt = 'already-confirmed-54' if confirmation.exists() else 'booking-54'
+        confirmed = confirmation.exists()
+        prompt = 'already-confirmed-54' if confirmed else 'booking-54'
         choice = agi.option(prompt, timeout_ms=BOOKING_TIMEOUT_MS)
         if choice in ('', '0'):
             return
         if choice == '1':
             agi.play('change-54')
         elif choice == '2':
-            agi.play('note-54')
+            agi.play('note-54' if confirmed else 'note-after-confirmation-54')
         elif choice == '3':
             result = confirm_booking(config, confirmation)
             if result != 'already-confirmed-54':
                 agi.play(result)
+            if result == 'confirmed-54':
+                return
 
 
 def number54_menu(agi, config):

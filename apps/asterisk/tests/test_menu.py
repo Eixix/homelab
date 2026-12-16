@@ -325,24 +325,27 @@ class MenuTests(unittest.TestCase):
                                        ('booking-number-54', 'digit-0', 'digit-2', 'digit-0', 'digit-1', 'goodbye')])
         options.assert_called_once_with(agi, config)
 
-    def test_only_key_three_sends_once_and_later_calls_announce_confirmation(self):
+    def test_confirmation_ends_call_and_note_is_available_on_next_call(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(menu, 'send_booking_confirmation') as send:
             marker = Path(tmp) / 'booking.confirmed'
             config = {'booking_mail': {'sender': 'booking@example.invalid'}}
             agi = FakeAGI(choices=['2', ''])
             menu.booking_options(agi, config, marker)
+            self.assertEqual(agi.commands, [('play', 'note-after-confirmation-54')])
             send.assert_not_called()
             self.assertFalse(marker.exists())
 
             agi = FakeAGI(choices=['3', '2', '0'])
             menu.booking_options(agi, config, marker)
-            self.assertEqual(agi.commands, [('play', 'confirmed-54'), ('play', 'note-54')])
-            self.assertEqual(agi.prompts, ['booking-54', 'already-confirmed-54', 'already-confirmed-54'])
+            self.assertEqual(agi.commands, [('play', 'confirmed-54')])
+            self.assertEqual(agi.prompts, ['booking-54'])
+            self.assertEqual(next(agi.choices), '2')
             self.assertTrue(marker.exists())
 
-            agi = FakeAGI(choices=['3', ''])
+            agi = FakeAGI(choices=['3', '2', '0'])
             menu.booking_options(agi, config, marker)
-            self.assertEqual(agi.prompts, ['already-confirmed-54'] * 2)
+            self.assertEqual(agi.commands, [('play', 'note-54')])
+            self.assertEqual(agi.prompts, ['already-confirmed-54'] * 3)
             send.assert_called_once_with(config['booking_mail'])
 
     def test_smtp_failure_allows_retry_in_the_same_call(self):
@@ -355,5 +358,5 @@ class MenuTests(unittest.TestCase):
             with patch('sys.stderr', io.StringIO()):
                 menu.booking_options(agi, config, marker)
             self.assertEqual(agi.commands, [('play', 'confirmation-failed-54'), ('play', 'confirmed-54')])
-            self.assertEqual(agi.prompts, ['booking-54', 'booking-54', 'already-confirmed-54'])
+            self.assertEqual(agi.prompts, ['booking-54', 'booking-54'])
             self.assertTrue(marker.exists())

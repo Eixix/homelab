@@ -39,13 +39,16 @@ es die Anfrage für Sonntag, den 07.03.2027, in der Wilhelma –
 Zoologisch-Botanischer Garten Stuttgart.
 
 - Taste 1 spielt die Ansage zum Ändern der Buchung.
-- Taste 2 spielt die hinterlegte persönliche Notiz.
+- Taste 2 spielt die hinterlegte persönliche Notiz bei einem weiteren Anruf nach
+  der Terminbestätigung.
 - Taste 3 bestätigt den Termin und sendet Datum, Ort und Anfahrt an die fest
   hinterlegten E-Mail-Adressen.
 - Taste 0 beendet den Anruf.
 
-Nach Taste 3 kehrt das Gespräch ins Menü zurück. Eine erfolgreiche Bestätigung
-schaltet auf das Menü für bestätigte Termine um.
+Nach erfolgreicher Bestätigung nennt die Ansage den E-Mail-Versand und den
+erneuten Anruf für die Notiz. Danach verabschiedet sie sich und beendet das
+Gespräch. Beim nächsten Anruf führt die Buchungsnummer zum Menü für bestätigte
+Termine.
 
 Nach Übernahme der E-Mail durch den SMTP-Server speichert Asterisk die Bestätigung
 im Container unter `/var/lib/asterisk/wilhelma-2027-03-07.confirmed`. Weitere
