@@ -119,7 +119,9 @@ A connection warning appears if updates fail. No new n8n events are sent.
 
 ## Optional browser push notifications
 
-Users can choose “Benachrichtigungen einschalten” and grant browser permission to
+The page shows a one-time invitation per browser profile when push is available
+and no subscription is active. Users can enable push there or use
+“Benachrichtigungen einschalten” on the page later. With browser permission, they
 receive ordering-open and pizza-arrival notifications even with the page closed.
 The same button turns them off again. Each event is announced at most once per
 Berlin calendar day; reopening orders or toggling arrival does not send duplicates.

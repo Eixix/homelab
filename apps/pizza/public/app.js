@@ -118,6 +118,7 @@ function startCountdown() {
 
 async function load() {
   state = await api('/api/state');
+  initPush(state.pushPublicKey);
   if (saved && saved.date !== state.date) {
     localStorage.removeItem('pizza-order');
     saved = null;
@@ -212,7 +213,6 @@ async function refreshState() {
   finally { refreshing = false; }
 }
 load().then(() => {
-  initPush(state.pushPublicKey);
   navigator.serviceWorker?.addEventListener('message', event => { if (event.data?.type === 'pizza-refresh') refreshState(); });
   setInterval(refreshState, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); });

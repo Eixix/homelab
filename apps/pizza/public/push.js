@@ -1,5 +1,8 @@
 const button = document.querySelector('#push-toggle');
 const status = document.querySelector('#push-status');
+const dialog = document.querySelector('#push-dialog');
+const dialogEnable = document.querySelector('#push-dialog-enable');
+const dialogSeenKey = 'pizza-push-dialog-seen';
 const keyBytes = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
 async function saveSubscription(subscription, method = 'POST') {
   const response = await fetch('/api/push/subscription', {
@@ -42,7 +45,7 @@ export async function initPush(publicKey) {
     status.textContent = 'Push konnte nicht verbunden werden. Seite neu laden, um es erneut zu versuchen.';
     return;
   }
-  button.addEventListener('click', async () => {
+  const toggle = async () => {
     button.disabled = true;
     try {
       if (subscription && synced) {
@@ -61,5 +64,19 @@ export async function initPush(publicKey) {
       render();
       status.textContent = error.message || 'Push konnte nicht aktiviert werden. Bitte erneut versuchen.';
     } finally { button.disabled = Notification.permission === 'denied' && !subscription; }
+  };
+  button.addEventListener('click', toggle);
+
+  if (subscription || button.disabled || typeof dialog?.showModal !== 'function') return;
+  try {
+    if (localStorage.getItem(dialogSeenKey)) return;
+    localStorage.setItem(dialogSeenKey, '1');
+  } catch {
+    return;
+  }
+  dialogEnable.addEventListener('click', () => {
+    dialog.close();
+    return toggle();
   });
+  dialog.showModal();
 }
