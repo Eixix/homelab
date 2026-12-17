@@ -142,11 +142,17 @@ createServer(async (req, res) => {
       amount,
       reference,
     });
-    const qr = await QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 2, width: 420 });
+    const paypalName = encodeURIComponent(process.env.PAYPAL_ME_NAME || '');
+    const paypalUrl = `https://www.paypal.com/paypalme/${paypalName}/${amount.canonical}EUR`;
+    const [qr, paypalQr] = await Promise.all([
+      QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 2, width: 420 }),
+      QRCode.toDataURL(paypalUrl, { errorCorrectionLevel: 'M', margin: 4, scale: 8 }),
+    ]);
     const iban = process.env.PAYMENT_IBAN.replace(/\s/g, '').toUpperCase();
     const data = {
       amount,
-      paypalUrl: `https://paypal.me/${encodeURIComponent(process.env.PAYPAL_ME_NAME || '')}/${amount.canonical}EUR`,
+      paypalUrl,
+      paypalQr,
       bankTransfer: {
         recipient: process.env.PAYMENT_RECIPIENT_NAME,
         ibanObfuscated: obfuscate(iban),

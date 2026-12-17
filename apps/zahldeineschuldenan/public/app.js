@@ -39,6 +39,7 @@ if (!data) {
   payment.hidden = false;
   document.querySelector('#amount').textContent = data.amount.display;
   document.querySelector('#paypal').href = data.paypalUrl;
+  document.querySelector('#paypal-qr').src = data.paypalQr;
   document.querySelector('#bank-recipient').textContent = data.bankTransfer.recipient;
   document.querySelector('#bank-iban').textContent = iban.replace(/(.{4})/g, '$1 ').trim();
   document.querySelector('#bank-amount').textContent = data.amount.display;

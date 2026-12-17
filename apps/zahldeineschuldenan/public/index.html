@@ -8,7 +8,7 @@
         <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
         __SOCIAL_META__
         <title>Zahl deine Schulden an Tobias!</title>
-    <link rel="stylesheet" href="/__STYLESHEET__?v=4">
+    <link rel="stylesheet" href="/__STYLESHEET__?v=5">
     </head>
 
     <body>
@@ -22,6 +22,11 @@
                 <p class="hint">Wähle dein Zahlungsmittel. Ausreden werden leider nicht unterstützt.</p>
                 <div class="actions">
                     <a class="button paypal" id="paypal" rel="noopener noreferrer">Mit PayPal zahlen</a>
+                    <details class="qr-details paypal-qr">
+                        <summary>PayPal-QR-Code anzeigen</summary>
+                        <img id="paypal-qr" alt="QR-Code zum Bezahlen mit PayPal">
+                        <p>Scanne den Code mit deiner Handykamera und öffne den PayPal-Link.</p>
+                    </details>
                     <button class="button bank" id="show-bank" type="button">Mit Banking-App zahlen</button>
                 </div>
                 <div class="bank-panel" id="bank-panel" hidden>
@@ -75,7 +80,7 @@
             </section>
         </main>
         <script>window.PAYMENT_DATA = __PAYMENT_DATA__;</script>
-    <script src="/app.js?v=3" defer></script>
+    <script src="/app.js?v=4" defer></script>
     </body>
 
 </html>

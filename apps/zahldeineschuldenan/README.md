@@ -6,7 +6,10 @@ A small payment link page. The URL path is the requested EUR amount:
 https://zahldeineschuldenantobias.betz.coffee/12,50/
 ```
 
-The page offers PayPal.Me and an EPC/GiroCode QR for banking apps. Amounts must
+The page offers a PayPal.Me button and an expandable QR code for scanning the
+same amount-specific PayPal.Me link with a phone camera. The phone can open the
+link in the PayPal app when app links are enabled, or in a browser. The page also
+offers an EPC/GiroCode QR for banking apps. Amounts must
 be positive, use at most two decimal places, and are limited to `999999.99` EUR.
 Every response carries an `X-Robots-Tag` that forbids indexing, and
 the page's robots metadata forbids indexing. Crawling is allowed so messenger
