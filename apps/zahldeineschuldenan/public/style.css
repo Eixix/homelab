@@ -5,7 +5,7 @@
 body { margin:0; min-height:100vh; overflow-x:hidden; color:var(--text); background:var(--bg); font-family:var(--sans); }
 body::before { content:""; position:fixed; inset:0; pointer-events:none; opacity:.25; background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px); background-size:48px 48px; mask-image:linear-gradient(to bottom,black,transparent 80%); }
 body::after { content:""; position:fixed; inset:0; pointer-events:none; opacity:.16; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='156'%3E%3Cg fill='none' stroke='%2300a8b0'%3E%3Cpath d='M45 0 90 26v52l-45 26L0 78V26zM135 0l45 26v52l-45 26-45-26V26zM90 78l45 26v52l-45 26-45-26v-52z'/%3E%3C/g%3E%3C/svg%3E"); }
-main { min-height:100vh; display:grid; place-items:center; padding:38px 16px; position:relative; z-index:1; }
+main { min-height:100vh; display:grid; place-items:center; align-content:center; gap:24px; padding:38px 16px; position:relative; z-index:1; }
 .card { width:min(600px,100%); padding:clamp(30px,7vw,54px); text-align:center; background:rgba(248,251,252,.97); border:1px solid var(--line); border-top:4px solid var(--red); border-radius:7px; box-shadow:0 35px 90px rgba(24,70,91,.2),10px 12px 0 rgba(0,168,176,.18); transform:rotate(-.55deg); }
 .eyebrow { display:inline-flex; align-items:center; gap:9px; margin:0 0 18px; color:var(--lime); font:500 .7rem var(--mono); text-transform:uppercase; letter-spacing:.1em; }
 .eyebrow::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--red); box-shadow:0 0 0 5px rgba(226,0,21,.08),0 0 16px var(--red); }
@@ -38,3 +38,21 @@ h1 { margin:0; font-size:clamp(2.35rem,9vw,4.7rem); line-height:.91; letter-spac
 @keyframes fall { to { transform:translate3d(var(--drift),125vh,0) rotate(var(--spin)); } }
 @media (prefers-reduced-motion:reduce) { .money-rain span { display:none; }.button { transition:none; } }
 @media (max-width:420px) { .copy-actions { grid-template-columns:1fr; } }
+
+.fair-money {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(600px, 100%);
+  padding: 16px clamp(14px, 4vw, 28px);
+  background: var(--panel);
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+  font-size: .9rem;
+}
+.fair-money svg { flex: none; color: var(--lime); }
+.fair-money div { flex: 1; }
+.fair-money small { float: right; margin: 3px 0 0 8px; color: var(--muted); font: .65rem var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.fair-money p { margin: 4px 0 0; line-height: 1.5; text-wrap: pretty; }
+.fair-money a { padding-block: 4px; color: var(--lime); font-weight: 800; white-space: nowrap; text-underline-offset: 3px; }
+.fair-money a:is(:hover, :focus-visible) { color: var(--text); }
