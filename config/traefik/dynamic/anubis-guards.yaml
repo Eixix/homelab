@@ -3,7 +3,7 @@ http:
     # Existing sibling containers may still advertise priority-100 backend
     # routers until their next deployment. Keep those closed if Anubis vanishes.
     anubis-fail-closed:
-      rule: Host(`flags.betz.coffee`) || Host(`mtg-oracle.betz.coffee`) || Host(`30.betz.coffee`) || Host(`mtg.betz.coffee`) || Host(`money.betz.coffee`)
+      rule: Host(`flags.betz.coffee`) || Host(`mtg-oracle.betz.coffee`) || Host(`30.betz.coffee`) || Host(`mtg.betz.coffee`)
       entryPoints:
         - websecure
       priority: 900

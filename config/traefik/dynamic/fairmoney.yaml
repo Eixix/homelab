@@ -1,0 +1,33 @@
+http:
+  routers:
+    fairmoney:
+      rule: Host(`money.betz.coffee`)
+      entryPoints:
+        - websecure
+      # Take precedence over the former Anubis router during cutover.
+      priority: 1100
+      tls:
+        certResolver: externalresolver
+      middlewares:
+        - cloudflare-only@file
+        - browser-rate-limit@file
+        - fairmoney-security-headers@file
+      service: fairmoney
+
+  services:
+    fairmoney:
+      loadBalancer:
+        servers:
+          - url: http://splitledger-web:80
+
+  middlewares:
+    fairmoney-security-headers:
+      headers:
+        stsSeconds: 31536000
+        forceSTSHeader: true
+        stsIncludeSubdomains: false
+        stsPreload: false
+        frameDeny: true
+        contentTypeNosniff: true
+        referrerPolicy: no-referrer
+        contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* ws://[::1]:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
