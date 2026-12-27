@@ -26,7 +26,7 @@ NAT/proxy replacing it. Verify both IPv4 and IPv6 during deployment.
   The tournament's exact GET WebSocket upgrade path `/app/` has a higher-priority
   app route; ordinary HTTP requests still go through Anubis.
 - Fair Money (`money.betz.coffee`): direct Traefik file-provider router to
-  `splitledger-web:80` with the Cloudflare peer check, browser rate limit and dedicated `fairmoney-security-headers` middleware (CSP, one-year HSTS, no-referrer, nosniff). Invitation decryption keys must
+  `fair-money-web:80` with the Cloudflare peer check, browser rate limit and dedicated `fairmoney-security-headers` middleware (CSP, one-year HSTS, no-referrer, nosniff). Invitation decryption keys must
   remain in the browser's URL fragment throughout navigation. The separate
   relay hostname uses its app-facing API route.
 - Shlink: browser rate limit, without an interactive challenge so redirects and

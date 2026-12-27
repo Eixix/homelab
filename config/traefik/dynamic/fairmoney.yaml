@@ -1,10 +1,21 @@
 http:
   routers:
+    fairmoney-ocr:
+      rule: Host(`money.betz.coffee`) && Path(`/ocr/worker.js`)
+      entryPoints:
+        - websecure
+      priority: 1101
+      tls:
+        certResolver: externalresolver
+      middlewares:
+        - cloudflare-only@file
+        - browser-rate-limit@file
+      service: fairmoney
+
     fairmoney:
       rule: Host(`money.betz.coffee`)
       entryPoints:
         - websecure
-      # Take precedence over the former Anubis router during cutover.
       priority: 1100
       tls:
         certResolver: externalresolver
@@ -18,7 +29,7 @@ http:
     fairmoney:
       loadBalancer:
         servers:
-          - url: http://splitledger-web:80
+          - url: http://fair-money-web:80
 
   middlewares:
     fairmoney-security-headers:
@@ -30,4 +41,4 @@ http:
         frameDeny: true
         contentTypeNosniff: true
         referrerPolicy: no-referrer
-        contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:* ws://[::1]:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
