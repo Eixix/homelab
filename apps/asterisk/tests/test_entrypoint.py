@@ -38,7 +38,11 @@ class ConfigTests(unittest.TestCase):
         with patch.dict(os.environ, env, clear=True):
             config = entrypoint.render()
         self.assertIn("contact_user = ivr\n", config)
-        self.assertIn("[vodafone-54-registration]", config)
+        primary, secondary = config.split("[vodafone-54-registration]")
+        self.assertNotIn("auth_rejection_permanent", primary)
+        self.assertIn("retry_interval = 600\n", secondary)
+        self.assertIn("auth_rejection_permanent = no\n", secondary)
+        self.assertIn("max_retries = 5\n", secondary)
         self.assertIn("client_uri = sip:test-second@example.invalid\ncontact_user = ivr-54\n", config)
         self.assertEqual(config.count("outbound_auth = vodafone-auth\n"), 3)
         self.assertEqual(config.count("type = auth\n"), 1)
