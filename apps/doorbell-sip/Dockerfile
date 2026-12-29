@@ -12,6 +12,6 @@ RUN git init && git fetch --depth=1 https://github.com/Fusseldieb/unifiprotect-s
 RUN grep -q 'app.listen(WEBHOOK_PORT, WEBHOOK_BIND)' index.js \
     && sed -i 's/app.listen(WEBHOOK_PORT, WEBHOOK_BIND);/app.listen(process.env.WEBHOOK_SOCKET);/' index.js \
     && mkdir -p /run/doorbell && chown node:node /run/doorbell
-COPY start.js gateway.js ./
+COPY start.js gateway.js protect-events.js ./
 USER node
 CMD ["node", "start.js"]

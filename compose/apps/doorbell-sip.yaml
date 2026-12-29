@@ -33,7 +33,6 @@ services:
       WEBHOOK_PATH: /doorbell/ring
       WEBHOOK_TOKEN: ${DOORBELL_WEBHOOK_TOKEN:-}
 
-
   doorbell-webhook:
     profiles: [doorbell]
     build: ../../apps/doorbell-sip
@@ -62,6 +61,24 @@ services:
       - traefik.http.routers.doorbell-webhook.tls.certresolver=internalresolver
       - traefik.http.routers.doorbell-webhook.middlewares=lan-only@file
       - traefik.http.services.doorbell-webhook.loadbalancer.server.port=3000
+
+  doorbell-events:
+    profiles: [doorbell]
+    build: ../../apps/doorbell-sip
+    command: [node, protect-events.js]
+    restart: unless-stopped
+    networks: [internal_network]
+    volumes:
+      - doorbell-webhook:/run/doorbell:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PROTECT_BASE: ${DOORBELL_PROTECT_BASE:-}
+      PROTECT_API_KEY: ${UNIFI_API_KEY:-}
+      CAMERA_ID: ${DOORBELL_CAMERA_ID:-}
+      WEBHOOK_SOCKET: /run/doorbell/webhook.sock
+      WEBHOOK_PATH: /doorbell/ring
+      WEBHOOK_TOKEN: ${DOORBELL_WEBHOOK_TOKEN:-}
 
 volumes:
   doorbell-webhook:
