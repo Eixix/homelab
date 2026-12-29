@@ -9,6 +9,9 @@ RUN git init && git fetch --depth=1 https://github.com/Fusseldieb/unifiprotect-s
     && sed -i "s/app.post(WEBHOOK_PATH, async (req, res) => {/app.all(WEBHOOK_PATH, async (req, res) => { if (!['GET', 'POST'].includes(req.method)) return res.sendStatus(405);/" index.js \
     && sed -i '/^startGo2Rtc();/d; s/ARI and go2rtc are active/ARI is active/' index.js \
     && sed 's/{{RX_PORT_FROM_ASTERISK}}/9999/' sdp/from_asterisk.sdp.template > sdp/from_asterisk_9999.sdp
-COPY start.js .
+RUN grep -q 'app.listen(WEBHOOK_PORT, WEBHOOK_BIND)' index.js \
+    && sed -i 's/app.listen(WEBHOOK_PORT, WEBHOOK_BIND);/app.listen(process.env.WEBHOOK_SOCKET);/' index.js \
+    && mkdir -p /run/doorbell && chown node:node /run/doorbell
+COPY start.js gateway.js ./
 USER node
 CMD ["node", "start.js"]

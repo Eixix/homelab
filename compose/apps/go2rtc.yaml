@@ -10,13 +10,10 @@ services:
       DOORBELL_CAMERA_ID: ${DOORBELL_CAMERA_ID:-}
       DOORBELL_PROTECT_HOST: ${DOORBELL_PROTECT_HOST:-}
       DOORBELL_RTSP_ALIAS: ${DOORBELL_RTSP_ALIAS:-}
-      GO2RTC_WEBRTC_BIND: ${GO2RTC_WEBRTC_BIND:-127.0.0.1}
       UNIFI_API_KEY: ${UNIFI_API_KEY:-}
     ports:
       - 127.0.0.1:1984:1984
       - 127.0.0.1:8554:8554
-      - "${GO2RTC_WEBRTC_BIND:-127.0.0.1}:8555:8555/tcp"
-      - "${GO2RTC_WEBRTC_BIND:-127.0.0.1}:8555:8555/udp"
     volumes:
       - ../../data/go2rtc:/config
       - ../../config/go2rtc/doorbell.yaml:/etc/go2rtc/doorbell.yaml:ro

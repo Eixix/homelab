@@ -1,5 +1,6 @@
+const fs = require('node:fs')
 const env = process.env
-const required = ['ARI_PASS', 'PROTECT_API_KEY', 'CAMERA_ID', 'WEBHOOK_TOKEN']
+const required = ['ARI_PASS', 'PROTECT_API_KEY', 'CAMERA_ID', 'WEBHOOK_TOKEN', 'WEBHOOK_SOCKET']
 for (const name of required) {
   if (!env[name]) throw new Error(name + ' is required')
 }
@@ -17,6 +18,11 @@ async function start() {
       signal: AbortSignal.timeout(2000),
     }).catch(() => null)
     if (response?.ok) {
+      // A killed process may leave its socket in the shared volume.
+      if (fs.existsSync(env.WEBHOOK_SOCKET)) {
+        if (!fs.lstatSync(env.WEBHOOK_SOCKET).isSocket()) throw new Error('Invalid webhook socket')
+        fs.unlinkSync(env.WEBHOOK_SOCKET)
+      }
       require('./index.js')
       return
     }

@@ -4,12 +4,8 @@ services:
     build: ../../apps/doorbell-sip
     network_mode: host
     restart: unless-stopped
-    healthcheck:
-      test: [CMD, node, -e, "fetch('http://' + process.env.WEBHOOK_BIND + ':3000/doorbell/ring').then(r => process.exit(r.status === 403 ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
+    volumes:
+      - doorbell-webhook:/run/doorbell
     depends_on:
       asterisk:
         condition: service_started
@@ -33,7 +29,39 @@ services:
       NO_ANSWER_TIMEOUT_MS: "30000"
       RING_DELAY_MS: "3500"
       ENABLE_AGC: "1"
-      WEBHOOK_BIND: ${DOORBELL_WEBHOOK_BIND:-127.0.0.1}
-      WEBHOOK_PORT: "3000"
+      WEBHOOK_SOCKET: /run/doorbell/webhook.sock
       WEBHOOK_PATH: /doorbell/ring
       WEBHOOK_TOKEN: ${DOORBELL_WEBHOOK_TOKEN:-}
+
+
+  doorbell-webhook:
+    profiles: [doorbell]
+    build: ../../apps/doorbell-sip
+    command: [node, gateway.js]
+    restart: unless-stopped
+    depends_on:
+      doorbell-sip:
+        condition: service_started
+    networks: [internal_network]
+    volumes:
+      - doorbell-webhook:/run/doorbell:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/doorbell/ring').then(r => process.exit(r.status === 403 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=internal_network
+      - traefik.http.routers.doorbell-webhook.rule=Host(`doorbell.${DOMAIN_INTERNAL}`) && Path(`/doorbell/ring`)
+      - traefik.http.routers.doorbell-webhook.entrypoints=websecure
+      - traefik.http.routers.doorbell-webhook.tls=true
+      - traefik.http.routers.doorbell-webhook.tls.certresolver=internalresolver
+      - traefik.http.routers.doorbell-webhook.middlewares=lan-only@file
+      - traefik.http.services.doorbell-webhook.loadbalancer.server.port=3000
+
+volumes:
+  doorbell-webhook:
