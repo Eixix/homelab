@@ -7,6 +7,7 @@ services:
     stop_grace_period: 30s
     network_mode: host
     environment:
+      ASTERISK_DOORBELL_ARI_PASSWORD: ${DOORBELL_ARI_PASSWORD:-}
       ASTERISK_ANNIKA_NUMBER: ${ASTERISK_ANNIKA_NUMBER:-}
       ASTERISK_TOBIAS_NUMBER: ${ASTERISK_TOBIAS_NUMBER:-}
       ASTERISK_MENU_PIN: ${ASTERISK_MENU_PIN:-}

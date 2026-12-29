@@ -1,0 +1,39 @@
+services:
+  doorbell-sip:
+    profiles: [doorbell]
+    build: ../../apps/doorbell-sip
+    network_mode: host
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://' + process.env.WEBHOOK_BIND + ':3000/doorbell/ring').then(r => process.exit(r.status === 403 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      asterisk:
+        condition: service_started
+      go2rtc:
+        condition: service_started
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      ARI_URL: http://127.0.0.1:8088
+      ARI_USER: doorbellari
+      ARI_PASS: ${DOORBELL_ARI_PASSWORD:-}
+      APP_NAME: doorbellbridge
+      RX_PORT_FROM_ASTERISK: "9999"
+      DOORBELL_RTSP_AUDIO: ${DOORBELL_RTSP_AUDIO:-rtsp://127.0.0.1:8554/unifi_doorbell?audio}
+      PROTECT_BASE: ${DOORBELL_PROTECT_BASE:-}
+      PROTECT_API_KEY: ${UNIFI_API_KEY:-}
+      CAMERA_ID: ${DOORBELL_CAMERA_ID:-}
+      RING_ENDPOINTS: PJSIP/vodafone/sip:${ASTERISK_TOBIAS_NUMBER:-}@${ASTERISK_SIP_DOMAIN:-}
+      DOORBELL_CALLERID: "Haustuer <${ASTERISK_SIP_USER:-}>"
+      RING_TIMEOUT_MS: "45000"
+      NO_ANSWER_TIMEOUT_MS: "30000"
+      RING_DELAY_MS: "3500"
+      ENABLE_AGC: "1"
+      WEBHOOK_BIND: ${DOORBELL_WEBHOOK_BIND:-127.0.0.1}
+      WEBHOOK_PORT: "3000"
+      WEBHOOK_PATH: /doorbell/ring
+      WEBHOOK_TOKEN: ${DOORBELL_WEBHOOK_TOKEN:-}

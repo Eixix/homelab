@@ -14,6 +14,7 @@ FROM alpine:3.22
 RUN apk add --no-cache asterisk ca-certificates tzdata python3 \
     && rm -rf /etc/asterisk \
     && mkdir -p /etc/asterisk /run/asterisk /var/log/asterisk /var/spool/asterisk /var/lib/asterisk/db \
+    && ln -s /usr/share/asterisk/rest-api /var/lib/asterisk/rest-api \
     && chown -R root:root /run/asterisk /var/log/asterisk /var/spool/asterisk /var/lib/asterisk
 COPY config/ /etc/asterisk/
 COPY --from=prompts /sounds/ /var/lib/asterisk/sounds/custom/

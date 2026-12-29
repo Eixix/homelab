@@ -2,6 +2,7 @@
 """Generate private PJSIP configuration without logging environment values."""
 import os
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -16,7 +17,9 @@ def setting(name, default="", required=False):
     return value.replace(";", "\\;")
 
 
-def registration(name, contact, user, provider, expiration, proxy):
+def registration(name, contact, user, provider, expiration, proxy, *, retry_auth=False):
+    # A transient 401 must not disable the secondary line until the next deployment.
+    retry = "retry_interval = 600\nauth_rejection_permanent = no\nmax_retries = 5" if retry_auth else "retry_interval = 60"
     return f"""[{name}-registration]
 type = registration
 transport = transport-udp
@@ -24,7 +27,7 @@ outbound_auth = vodafone-auth
 server_uri = sip:{provider['REGISTRAR']}
 client_uri = sip:{user}@{provider['SIP_DOMAIN']}
 contact_user = {contact}
-retry_interval = 60
+{retry}
 forbidden_retry_interval = 600
 expiration = {expiration}
 {proxy}"""
@@ -61,7 +64,7 @@ def render():
             raise ValueError("ASTERISK_54_SIP_USER must differ from ASTERISK_SIP_USER")
         if not setting("54_BOOKING_NUMBER"):
             raise ValueError("ASTERISK_54_BOOKING_NUMBER must be configured")
-        registrations += registration("vodafone-54", "ivr-54", second_user, v, expiration, proxy)
+        registrations += registration("vodafone-54", "ivr-54", second_user, v, expiration, proxy, retry_auth=True)
         context = "from-vodafone-54"
     return f"""[global]
 type = global
@@ -99,6 +102,26 @@ match = {v['INBOUND_SBC']}
 """
 
 
+def configure_ari():
+    password = setting("DOORBELL_ARI_PASSWORD")
+    runtime = Path("/run/asterisk")
+    if not password:
+        (runtime / "http.conf").write_text("[general]\nenabled=no\n")
+        (runtime / "modules.conf").write_text("")
+        (runtime / "ari.conf").write_text("[general]\nenabled=no\n")
+        return
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{32,128}", password):
+        raise ValueError("ASTERISK_DOORBELL_ARI_PASSWORD must be 32..128 URL-safe characters")
+    (runtime / "http.conf").write_text(
+        "[general]\nenabled=yes\nbindaddr=127.0.0.1\nbindport=8088\n"
+    )
+    (runtime / "ari.conf").write_text(
+        "[general]\nenabled=yes\n[doorbellari]\ntype=user\nread_only=no\n"
+        f"password={password}\n"
+    )
+    (runtime / "modules.conf").write_text('#include /etc/asterisk/doorbell-modules.conf\n')
+
+
 def main():
     os.umask(0o077)
     from menu import build_config, reset_booking_on_deploy
@@ -106,6 +129,7 @@ def main():
         config = render()
         menu_config = build_config()
         deploy_id = setting("BOOKING_DEPLOY_ID")
+        configure_ari()
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 1

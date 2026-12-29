@@ -1,0 +1,11 @@
+type: custom:webrtc-camera
+ui: true
+streams:
+  - name: Hören
+    url: unifi_doorbell
+    mode: webrtc
+    media: video,audio
+  - name: Sprechen
+    url: unifi_doorbell
+    mode: webrtc
+    media: video,audio,microphone

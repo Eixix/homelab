@@ -1,0 +1,9 @@
+streams:
+  unifi_doorbell:
+    - rtspx://${DOORBELL_PROTECT_HOST}:7441/${DOORBELL_RTSP_ALIAS}#backchannel=0
+    - unifi://${DOORBELL_PROTECT_HOST}/${DOORBELL_CAMERA_ID}?api_key=${UNIFI_API_KEY}
+    - ffmpeg:unifi_doorbell#video=h264
+    - ffmpeg:unifi_doorbell#audio=opus
+webrtc:
+  candidates:
+    - ${GO2RTC_WEBRTC_BIND}:8555
