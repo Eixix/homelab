@@ -9,10 +9,6 @@ const deobfuscate = ({ masked, key }) => {
   return new TextDecoder().decode(plain);
 };
 
-document.querySelector('.money-rain').innerHTML = Array.from({ length: 18 }, (_, i) => {
-  const drift = i % 2 ? 45 : -45;
-  return `<span style="--x:${(i * 37) % 101}%;--delay:${i * -.73}s;--duration:${7 + (i % 6)}s;--drift:${drift}px;--spin:${300 + i * 23}deg">€</span>`;
-}).join('');
 
 if (!data) {
   error.hidden = false;

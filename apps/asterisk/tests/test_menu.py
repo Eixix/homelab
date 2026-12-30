@@ -275,6 +275,8 @@ class MenuTests(unittest.TestCase):
             self.assertIn('Sonntag, 07.03.2027', part.get_content())
             self.assertIn('Wilhelma – Zoologisch-Botanischer Garten Stuttgart', part.get_content())
             self.assertIn('Wilhelma 13, 70376 Stuttgart', part.get_content())
+            self.assertIn('https://money.betz.coffee/de/', part.get_content())
+            self.assertGreater(part.get_content().index('Anzeige'), part.get_content().index('schönen Besuch'))
         self.assertIn('href="https://www.wilhelma.de/besuch/orientierung/anfahrt-parken" rel="notrack"',
                       html.get_content())
 

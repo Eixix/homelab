@@ -409,6 +409,7 @@ def send_booking_confirmation(mail):
     appointment = f'Sonntag, {date}'
     venue = 'Wilhelma – Zoologisch-Botanischer Garten Stuttgart'
     address = 'Wilhelma 13, 70376 Stuttgart'
+    fair_money = 'https://money.betz.coffee/de/'
     directions = 'https://www.wilhelma.de/besuch/orientierung/anfahrt-parken'
     message = EmailMessage()
     message['From'] = Address(sender_name, addr_spec=mail['sender'])
@@ -428,7 +429,10 @@ def send_booking_confirmation(mail):
         f'Ort: {venue}\n'
         f'Adresse für die Anfahrt: {address}\n'
         f'Anfahrt und Parken: {directions}\n\n'
-        'Wir wünschen Ihnen einen schönen Besuch!\n'
+        'Wir wünschen Ihnen einen schönen Besuch!\n\n'
+        'Anzeige · Fair Money\n'
+        'Gemeinsame Ausgaben einfach aufteilen, ohne Anmeldung.\n'
+        f'{fair_money}\n'
     )
     template = Path(__file__).with_name('booking-confirmation.html')
     message.add_alternative(
@@ -438,6 +442,7 @@ def send_booking_confirmation(mail):
             venue=escape(venue),
             address=escape(address),
             directions=escape(directions),
+            fair_money=escape(fair_money),
         ),
         subtype='html',
     )

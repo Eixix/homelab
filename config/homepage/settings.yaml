@@ -1,6 +1,6 @@
 title: Homelab
 startUrl: "{{HOMEPAGE_VAR_HOMEPAGE_URL}}"
-theme: dark
+theme: light
 color: emerald
 target: _self
 

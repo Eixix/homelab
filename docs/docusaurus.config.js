@@ -43,8 +43,8 @@ const config = {
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
       colorMode: {
-        defaultMode: 'dark',
-        respectPrefersColorScheme: true,
+        defaultMode: 'light',
+        disableSwitch: true,
       },
       navbar: {
         title: 'Homelab Docs',
