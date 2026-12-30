@@ -1,10 +1,6 @@
-# Storage Array ZFS Review
+# ZFS-Speicher
 
-This captures the current production state of `/storage_array` and the hardening items to decide before changing pool or dataset settings.
-
-## Current State
-
-Observed on production:
+Die Bestandsaufnahme vom Juni 2026 beschreibt einen Spiegel aus zwei Laufwerken. Aktuellen Zustand, Scrub und Snapshots vor Änderungen prüfen. Die ZED-Benachrichtigungen an n8n sind ein Einrichtungsvorschlag. Die wöchentliche S3-Synchronisierung läuft separat vom Docker-Backup.
 
 ```text
 pool: storage_array
@@ -15,8 +11,6 @@ fragmentation: 1%
 last scrub: 2026-06-14, repaired 0B, 0 errors
 mountpoint: /storage_array
 ```
-
-Dataset properties:
 
 ```text
 compression=off
@@ -31,34 +25,10 @@ devices=on
 snapdir=hidden
 ```
 
-Snapshot/scrub scheduling:
-
-- Monthly scrub is configured through `/etc/cron.d/zfsutils-linux` on the second Sunday of each month.
-- Weekly snapshots are enabled through `/etc/cron.weekly/zfs-auto-snapshot` with `--keep=8`.
-- Monthly snapshots are enabled through `/etc/cron.monthly/zfs-auto-snapshot` with `--keep=12`.
-- Frequent and daily snapshots are effectively disabled.
-- Old daily snapshots from 2023 are still present and should be reviewed before deletion.
-- ZED is enabled and configured to notify `root`; confirm root mail is actually delivered to a monitored mailbox or replace it with the existing n8n notification path.
-
-Rechecked on 2026-06-27:
-
-- Pool remains `ONLINE`; last scrub still reports `0` errors.
-- First-pass hardening is applied: `compression=lz4` and `atime=off` are set locally on `storage_array`.
-- A bounded scan found no setuid files or device nodes in the sample, but many media/document files have executable bits set. Treat `exec=off` as desirable for future media/document datasets, but do not flip it on the root dataset without a service-aware maintenance window.
-- ZED still only targets `root` mail through `ZED_EMAIL_ADDR="root"`.
-
-## Recommended Changes
-
-Applied first low-risk pass:
-
 ```bash
 sudo zfs set compression=lz4 storage_array
 sudo zfs set atime=off storage_array
 ```
-
-Those changes affect new writes and metadata behavior without moving data or changing service-visible paths. They are the safest immediate hardening/performance win for the current single-dataset layout.
-
-Consider dataset separation instead of keeping everything on the root dataset:
 
 ```bash
 sudo zfs create storage_array/photos
@@ -66,32 +36,11 @@ sudo zfs create storage_array/books
 sudo zfs create storage_array/documents
 ```
 
-Only do that with a planned data move, because paths such as `/storage_array/Photos`, `/storage_array/books`, and `/storage_array/documents` are already used by services and backups.
-
-Security properties need service-by-service review before changing:
-
 ```bash
 sudo zfs set devices=off storage_array
 sudo zfs set setuid=off storage_array
 sudo zfs set exec=off storage_array
 ```
-
-Those settings are good defaults for pure media/document datasets, but they can break workloads if anything on `/storage_array` needs executable files, device nodes, or setuid behavior.
-
-Recommended sequence:
-
-1. Apply `compression=lz4` and `atime=off` on `storage_array`.
-2. Leave `exec`, `setuid`, and `devices` unchanged on the root dataset for now.
-3. During dataset separation, set stricter properties on pure media/document datasets, for example `exec=off`, `setuid=off`, and `devices=off`.
-4. Replace or test ZED root mail delivery with a monitored notification path.
-
-## ZED n8n Notifications
-
-The host currently has `zfs-zed.service` active, but no local `mail`/`sendmail` binary was found. `ZED_EMAIL_ADDR="root"` therefore should not be treated as a monitored alert path. A minimal n8n webhook payload with `body.message` was tested successfully on 2026-06-27.
-
-Use a local ZED hook that reuses the existing optional `N8N_WEBHOOK` value from `/etc/homelab-backup.env`. Keep the webhook only on the server; do not commit it.
-
-Routine `history_event` notifications are not faults. They are generated for normal ZFS history activity such as administrative commands, snapshots, or property changes. Ignore them in the hook so n8n only receives events that deserve attention.
 
 ```bash
 sudo bash -euxo pipefail <<'EOF'
@@ -131,8 +80,6 @@ systemctl status zfs-zed.service --no-pager -n 20
 EOF
 ```
 
-Manual hook test without generating a ZFS fault:
-
 ```bash
 sudo env \
   ZEVENT_EID=manual \
@@ -141,8 +88,6 @@ sudo env \
   ZEVENT_TIME_STRING="$(date -u +%FT%TZ)" \
   /etc/zfs/zed.d/all-n8n.sh
 ```
-
-## Verification Commands
 
 ```bash
 zpool status storage_array

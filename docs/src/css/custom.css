@@ -39,3 +39,8 @@ body::after { content:""; position:fixed; inset:0; z-index:-1; pointer-events:no
 .pagination-nav__link:hover { border-color:rgba(207,255,70,.45); }
 .table-of-contents__link--active { color:#cfff46; }
 .footer { background:#07120f; border-top:1px solid var(--ifm-color-emphasis-200); color:#8ea49a; }
+
+.menu__link { font-family: var(--ifm-font-family-base); font-size: .9rem; line-height: 1.45; }
+.menu__list-item-collapsible .menu__link { font-weight: 650; }
+.menu__list .menu__list { padding-left: .65rem; }
+.theme-doc-markdown h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; letter-spacing: -.04em; }

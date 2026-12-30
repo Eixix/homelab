@@ -1,0 +1,23 @@
+{
+  "sidebar.homelabSidebar.category.Türklingel und Telefonie": {
+    "message": "Doorbell and telephony"
+  },
+  "sidebar.homelabSidebar.category.Betrieb und Sicherheit": {
+    "message": "Operations and security"
+  },
+  "sidebar.homelabSidebar.category.Dienste": {
+    "message": "Services"
+  },
+  "sidebar.homelabSidebar.category.Haus und Alltag": {
+    "message": "Home and daily life"
+  },
+  "sidebar.homelabSidebar.category.Medien und Dokumente": {
+    "message": "Media and documents"
+  },
+  "sidebar.homelabSidebar.category.Netzwerk und Zugriff": {
+    "message": "Networking and access"
+  },
+  "sidebar.homelabSidebar.category.Web und Automatisierung": {
+    "message": "Web and automation"
+  }
+}

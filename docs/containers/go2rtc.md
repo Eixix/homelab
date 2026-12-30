@@ -21,8 +21,8 @@ Für WebRTC muss der Browser einen ICE-Kandidaten erreichen können. Ohne direkt
 ## Home Assistant Companion App
 
 1. [WebRTC Camera](https://github.com/AlexxIT/WebRTC#configuration) über HACS installieren und Home Assistant neu starten.
-2. Unter Geräte & Dienste die Integration WebRTC Camera mit dem vorhandenen Server `http://127.0.0.1:1984/` einrichten. Home Assistant läuft im Host-Netz.
-3. Im Dashboard eine manuelle Karte mit dem Inhalt von [doorbell-card.yaml](../../config/homeassistant/doorbell-card.yaml) anlegen.
+2. Unter Geräte & Dienste die Integration WebRTC Camera mit dem vorhandenen Server `https://go2rtc.home/` einrichten. Home Assistant läuft im Host-Netz.
+3. Im Dashboard eine manuelle Karte mit dem Inhalt von [doorbell-card.yaml](https://github.com/Eixix/homelab/blob/main/config/homeassistant/doorbell-card.yaml) anlegen.
 4. Die App über vertrauenswürdiges HTTPS öffnen, Mikrofonzugriff erlauben und mit Assist testen. In der Karte zwischen **Hören** und **Sprechen** wechseln. Danach wieder **Hören** wählen.
 
 Station und App können gleichzeitig verbunden sein. go2rtc leitet jeweils ein Mikrofon weiter und gibt den Lautsprecher nach 300 ms Stille für das nächste frei. Zum Test beide Geräte verbinden, abwechselnd sprechen und die Wiedergabe an beiden prüfen.
@@ -37,13 +37,4 @@ Zusätzlich in der lokalen `.env` setzen
 - `DOORBELL_PROTECT_BASE` als HTTPS-Adresse des Controllers ohne abschließenden Schrägstrich.
 - `DOORBELL_ARI_PASSWORD` und `DOORBELL_WEBHOOK_TOKEN` jeweils separat mit `openssl rand -hex 32` erzeugen. Das ARI-Passwort aktiviert die lokale API auf 127.0.0.1:8088.
 
-Für den bereits vorhandenen Stream `real_doorbell_test` die Variable `DOORBELL_RTSP_AUDIO` auf `rtsp://<go2rtc-IP>:8554/real_doorbell_test?audio` setzen. Die Bridge läuft im Host-Netz. Wenn go2rtc den RTSP-Port nur im Docker-Netz anbietet, die aktuelle Container-IP mit `docker inspect --format '{{(index .NetworkSettings.Networks "internal_network").IPAddress}}' go2rtc` ermitteln. Nach einem Austausch des Containers die Adresse erneut prüfen.
-
-Die Bridge verwendet das Compose-Profil `doorbell`. Der manuelle GitHub-Deploy mit `go2rtc asterisk doorbell-sip doorbell-webhook` startet die vier Dienste. Der Webhook ist nur über den internen Traefik-Router erreichbar. Der Gateway-Container kommuniziert mit der SIP-Bridge über einen Unix-Socket. Für die lokale Inbetriebnahme im Projektverzeichnis
-
-```sh
-docker compose --env-file .env --profile doorbell config --quiet
-docker compose --env-file .env --profile doorbell up -d --build go2rtc asterisk doorbell-sip doorbell-webhook
-```
-
-Im Protect Alarm Manager für die Türklingel **Doorbell Ring** auswählen und einen GET-Webhook auf `https://doorbell.home/doorbell/ring` mit Header `X-Token` und dem Webhook-Token einrichten. Ein Klingeltest sollte nach 3,5 Sekunden das konfigurierte Telefon anrufen. Gespräch in beide Richtungen prüfen und auflegen.
+Die Bridge liest den Ton von `unifi_doorbell` über den lokalen RTSP-Zugang. Die [Webhook-Anleitung](doorbell-webhook.md) beschreibt den Klingeltest. Die [SIP-Bridge](doorbell-sip.md) erklärt die Verbindung zu Asterisk.

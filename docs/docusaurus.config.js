@@ -9,10 +9,10 @@ const config = {
   baseUrl: '/',
   organizationName: 'Eixix',
   projectName: 'homelab',
-  onBrokenLinks: 'warn',
+  onBrokenLinks: 'throw',
   i18n: {
-    defaultLocale: 'en',
-    locales: ['en'],
+    defaultLocale: 'de',
+    locales: ['de', 'en'],
   },
   presets: [
     [
@@ -28,6 +28,8 @@ const config = {
             'src/**',
             'static/**',
             'build/**',
+            'i18n/**',
+            '.docusaurus/**',
           ],
         },
         blog: false,
@@ -51,8 +53,9 @@ const config = {
             type: 'docSidebar',
             sidebarId: 'homelabSidebar',
             position: 'left',
-            label: 'Docs',
+            label: 'Handbuch',
           },
+          {type: 'localeDropdown', position: 'right'},
           {
             href: 'https://github.com/Eixix/homelab',
             label: 'GitHub',
@@ -62,7 +65,7 @@ const config = {
       },
       footer: {
         style: 'dark',
-        copyright: 'Homelab documentation. Built with Docusaurus.',
+
       },
       prism: {
         theme: prismThemes.github,

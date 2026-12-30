@@ -202,7 +202,7 @@ Passwort verfügbar, auch wenn Home Assistant ausgefallen ist.
 
 Die 54 verwendet dieselben SIP-Zugangsdaten, denselben Registrar, dieselbe
 SIP-Domain und denselben eingehenden SBC wie die 53. Vodafone muss beide
-SIP-Identitäten mit diesen Zugangsdaten registrieren können. Sobald
+SIP-Identitäten mit diesen Zugangsdaten registrieren können. Bei einer abgewiesenen Anmeldung der 53 oder 54 (SIP 401) versucht Asterisk die Registrierung bis zu fünfmal im Abstand von zehn Minuten erneut. Sobald
 `ASTERISK_54_SIP_USER` gesetzt ist, muss auch die Buchungsnummer gesetzt sein.
 
 Die Zugangsdaten werden pro Zugang geprüft, nicht anhand der Anrufernummer. Pro
@@ -255,7 +255,8 @@ in das Laufzeit-Image: 8 kHz, mono, PCM 16 Bit, auf −3 dBFS normalisiert.
 Änderungen an `apps/asterisk/prompts/*.txt` erfordern einen neuen Build.
 
 Asterisk nutzt Linux-Host-Netzwerk, UDP-SIP und RTP auf UDP 10000–10019. Es gibt
-keine Traefik-Route, AMI-/ARI-/HTTP-Oberfläche oder Gesprächsaufzeichnung.
+keine öffentliche Asterisk-Oberfläche und keine Gesprächsaufzeichnung.
+Mit `DOORBELL_ARI_PASSWORD` aktiviert Asterisk ARI ausschließlich auf Loopback für die [Klingel-Bridge](containers/doorbell-sip.md).
 `auto` nutzt RFC 4733, wenn es ausgehandelt wird, sonst Inband-DTMF.
 Das SIP-INFO-Modul nimmt zusätzlich INFO-Tastensignale entgegen.
 
