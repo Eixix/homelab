@@ -9,8 +9,6 @@ services:
     depends_on:
       asterisk:
         condition: service_started
-      go2rtc:
-        condition: service_started
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:

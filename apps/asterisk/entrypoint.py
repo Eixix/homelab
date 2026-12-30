@@ -17,9 +17,7 @@ def setting(name, default="", required=False):
     return value.replace(";", "\\;")
 
 
-def registration(name, contact, user, provider, expiration, proxy, *, retry_auth=False):
-    # A transient 401 must not disable the secondary line until the next deployment.
-    retry = "retry_interval = 600\nauth_rejection_permanent = no\nmax_retries = 5" if retry_auth else "retry_interval = 60"
+def registration(name, contact, user, provider, expiration, proxy):
     return f"""[{name}-registration]
 type = registration
 transport = transport-udp
@@ -27,7 +25,9 @@ outbound_auth = vodafone-auth
 server_uri = sip:{provider['REGISTRAR']}
 client_uri = sip:{user}@{provider['SIP_DOMAIN']}
 contact_user = {contact}
-{retry}
+retry_interval = 600
+auth_rejection_permanent = no
+max_retries = 5
 forbidden_retry_interval = 600
 expiration = {expiration}
 {proxy}"""
@@ -64,7 +64,7 @@ def render():
             raise ValueError("ASTERISK_54_SIP_USER must differ from ASTERISK_SIP_USER")
         if not setting("54_BOOKING_NUMBER"):
             raise ValueError("ASTERISK_54_BOOKING_NUMBER must be configured")
-        registrations += registration("vodafone-54", "ivr-54", second_user, v, expiration, proxy, retry_auth=True)
+        registrations += registration("vodafone-54", "ivr-54", second_user, v, expiration, proxy)
         context = "from-vodafone-54"
     return f"""[global]
 type = global

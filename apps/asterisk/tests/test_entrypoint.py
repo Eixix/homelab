@@ -39,7 +39,7 @@ class ConfigTests(unittest.TestCase):
             config = entrypoint.render()
         self.assertIn("contact_user = ivr\n", config)
         primary, secondary = config.split("[vodafone-54-registration]")
-        self.assertNotIn("auth_rejection_permanent", primary)
+        self.assertIn("auth_rejection_permanent = no\n", primary)
         self.assertIn("retry_interval = 600\n", secondary)
         self.assertIn("auth_rejection_permanent = no\n", secondary)
         self.assertIn("max_retries = 5\n", secondary)
